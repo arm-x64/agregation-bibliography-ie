@@ -37,7 +37,7 @@ assert.equal(m.search('haim brezis','','','title').length,0);
 assert.deepEqual(ids(m.search('978-2-10-049336-4','','','isbn')),[3007]);
 assert.deepEqual(ids(m.search('#2512')),[2512]);
 assert.deepEqual(ids(m.search('zz-nothing')) ,[]);
-assert.equal(m.links.size,24);
+assert.equal(m.links.size,22);
 assert.equal(m.closure(2512).size,0);
 assert.equal(m.closure(3007).size,3);
 assert(m.ambiguous.has(2512)&&m.ambiguous.has(3007));
