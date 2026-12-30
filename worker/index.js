@@ -10,10 +10,8 @@ async function publication(){
   insist(manifest.schema_version===1 && Number.isSafeInteger(manifest.checkpoint) && manifest.checkpoint>0,'Manifest invalide.',502);
   insist(typeof manifest.archive==='string' && /^dump\/agregation-enriched-\d+-\d+\.dump$/.test(manifest.archive),'Archive du manifest invalide.',502);
   insist(/^[a-f0-9]{64}$/.test(manifest.sha256||''),'Empreinte du manifest invalide.',502);
-  const branch=await fetch('https://api.github.com/repos/arm-x64/agregation-bibliography/branches/work',{headers:{Accept:'application/vnd.github+json','User-Agent':'Bibliotheque-Agregation-verification'},signal:AbortSignal.timeout(6000)});
-  if(!branch.ok)throw new ReaderError('Révision GitHub indisponible.',503);
-  const head=(await branch.json()).commit?.sha;
-  insist(/^[0-9a-f]{40}$/.test(head||''),'Révision introuvable.',502);
+  const head=manifest.source_commit;
+  insist(/^[0-9a-f]{40}$/.test(head||''),'Révision source du manifest invalide.',502);
   const result={...manifest,head,deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
   checked={result,until:Date.now()+60000};
   return json(result);
