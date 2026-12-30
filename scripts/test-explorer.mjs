@@ -15,7 +15,7 @@ const baseline=JSON.parse(raw),graph=JSON.parse(read('client/graph.json'));
 assert.equal(graph.step,baseline.version);
 assert.equal(graph.checkpoint,baseline.version);
 const data={...baseline,...graph};
-assert.deepEqual(data.dependencies,graph.dependencies);
+assert.deepEqual(baseline.dependencies,graph.dependencies);
 assert(data.dependencies.length>0);
 
 

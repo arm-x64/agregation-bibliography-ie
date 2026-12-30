@@ -12,7 +12,7 @@ async function publication(){
   insist(/^[a-f0-9]{64}$/.test(manifest.sha256||''),'Empreinte du manifest invalide.',502);
   const head=manifest.source_commit;
   insist(/^[0-9a-f]{40}$/.test(head||''),'Révision source du manifest invalide.',502);
-  const result={...manifest,head,deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
+  const result={...manifest,head,deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,deployedCommit:graphInfo.commit,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
   checked={result,until:Date.now()+60000};
   return json(result);
 }

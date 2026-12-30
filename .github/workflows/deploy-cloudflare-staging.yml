@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'client/**'
+      - 'inputs/catalogue-latest.json'
       - 'worker/**'
       - 'drizzle/**'
       - 'scripts/**'
@@ -18,12 +19,14 @@ permissions:
 concurrency:
   group: invariant-staging-deploy
   cancel-in-progress: false
+  queue: max
 
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
 
   deploy-staging:
+    if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     environment: cloudflare-staging
@@ -56,6 +59,10 @@ jobs:
           };
           await writeFile("wrangler.jsonc",JSON.stringify(config,null,2)+"\n");
           JS
+      - name: Reject stale deployment inputs before touching D1
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          git diff --exit-code --stat HEAD FETCH_HEAD -- client worker drizzle scripts package.json .openai inputs .github/workflows
       - name: Apply additive D1 migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -67,3 +74,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Verify live checkpoint and graph
+        run: node scripts/verify-staging.mjs

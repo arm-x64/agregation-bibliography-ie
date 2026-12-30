@@ -16,12 +16,12 @@ Create the GitHub Actions environment `cloudflare-staging` and configure:
 - Variable `CLOUDFLARE_ACCOUNT_ID`: target account ID.
 - Variable `CF_STAGING_D1_DATABASE_ID`: ID of a newly created, empty staging D1 database.
 
-Two workflows now operate independently:
+Both workflows use the same GitHub Actions concurrency group `invariant-staging-deploy` through live verification. Pending runs queue without interrupting an active migration.
 
-- **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits changed projections and deploys the synchronized build to staging.
+- **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits and deploys only changed projections. A push with the workflow token does not trigger a second push workflow.
 - **Deploy Cloudflare staging** runs for source-code changes on `main` or manually. It reruns CI, applies additive Drizzle migrations and deploys the isolated staging Worker.
 
-The sync workflow is also enabled on the migration feature branch for rehearsal. The production/default-branch schedule becomes active when the PR is merged.
+Only `main` can deploy. A queued code deployment fails before D1 if its inputs have changed on `main`. To retry a failed deployment after a successful sync commit, run **Deploy Cloudflare staging** on `main`.
 
 Staging URL: `https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev`. It does not attach a custom domain or change `invariant.fun`.
 
