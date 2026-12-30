@@ -39,7 +39,12 @@ assert.equal(catalogue.sha256,release.sha256);
 assert.equal(catalogue.books.length,release.books);
 assert.equal(catalogue.version,graph.checkpoint,'Catalogue and graph checkpoints differ');
 assert.equal(graph.step,catalogue.version,'Graph step does not match the catalogue checkpoint');
-assert.equal(catalogue.books.length,2310,'Unexpected catalogue size');
+assert(Number.isSafeInteger(release.books) && release.books>0);
+const counts=new Map((await readFile('inputs/catalogue.fingerprints.txt','utf8')).trim().split('\n')
+  .map(line=>line.split('|')).map(([name,n])=>[name,Number(n)]));
+assert.equal(counts.get('book'),release.books);
+assert.equal(counts.get('book_record'),release.books);
+assert.equal(counts.get('book_source'),catalogue.sources.length);
 assert.deepEqual(catalogue.dependencies,graph.dependencies,'Catalogue and graph dependency sets differ');
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});

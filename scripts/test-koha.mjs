@@ -5,8 +5,11 @@ import {readFileSync} from 'node:fs';
 import {normalizeISBN,opacURL} from '../client/opac.mjs';
 import {imtPanel,renderHoldings} from '../client/imt.mjs';
 
-const books=JSON.parse(readFileSync('client/catalogue.json')).books;
-assert.equal(books.filter(b=>normalizeISBN(b.isbn)).length,556);
+const {version,books}=JSON.parse(readFileSync('client/catalogue.json'));
+const valid=books.filter(b=>normalizeISBN(b.isbn)).length;
+assert.equal(valid,books.filter(b=>b.isbn).length);
+if(version===325)assert.equal(valid,556);
+if(version===326)assert.equal(valid,562);
 for(const b of books){
   const html=imtPanel(b);
   assert(html.includes('data-index="'+(b.isbn?'isbn':'title')+'" aria-pressed="true"'));
@@ -15,7 +18,7 @@ assert.equal(normalizeISBN('ISBN-10: 0-8044-2957-X'),'080442957X');
 assert.equal(normalizeISBN('978-2-10-049336-4'),'9782100493364');
 assert(!normalizeISBN('9782100493365'));
 assert.equal(new URL(opacURL('title','A & B #2')).searchParams.get('q'),'A & B #2');
-console.log('PASS: 556 checked ISBNs, 1,754 title defaults, ISBN-10 X, checksum and URL encoding');
+console.log(`PASS: ${valid} checked ISBNs, ${books.length-valid} title defaults, ISBN-10 X, checksum and URL encoding`);
 
 // Public API responses are synthetic. No external traffic or visitor accounts.
 const origin='https://invariant.fun';

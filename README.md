@@ -1,21 +1,17 @@
 # Agrégation · Bibliothèque
 
 Public catalogue with optional private libraries. The site source is maintained separately from
-[arm-x64/agregation-bibliography on work](https://github.com/arm-x64/agregation-bibliography/tree/f56fb6fe8188a51cc9ff9bed09769e7503484c82).
+[arm-x64/agregation-bibliography on work](https://github.com/arm-x64/agregation-bibliography/tree/work).
 The explorer reads that project without changing it.
 
 ## Provenance and reading order
 
-- The latest full PostgreSQL archive at this revision is checkpoint **324**, verified by SHA-256
-  `e198b803878417fe62ea8c7fc3b206d59ff8adb8ea4ff663ffb9a9ed88171453`.
-  Its unchanged JSON projection is `client/catalogue.json`, SHA-256
-  `b057e1d96c25c950f5db9b54a35a089ec1505fb26368301747eb31e9bc67e83b`.
-- `scripts/export.sql` preserves every public.book row and all 3,211 references with import IDs,
-  CSV filenames and source row numbers. Book IDs identify 2,310 individual records.
-  Grouped filters match only text in the 228 recorded subject labels. The 1,655 notices
-  without a subject remain unclassified.
-- `client/graph.json` is the graph after applying verified step **325** to 324, SHA-256
-  `d944be01797134d3eca52364f53542631d37377207f4a83dab5947e952266399`.
+- [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
+  Checkpoint 326 contains 2,316 records and 3,217 source links. Its six new print editions cite
+  `data/review/ouvrages-candidats-325.csv`. The remaining four candidates are outside the catalogue.
+- `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
+  Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
+- `client/graph.json` and `client/catalogue.json` come from the same verified restore.
   Step 325 adds the Lang → Demailly and Demailly → Allaire recommendations. It covers the
   same 22 editions as the prior graph. The combined graph contains 8 essential and
   16 recommended direct links, 68 reachable pairs and a maximum depth of 6.
@@ -25,8 +21,8 @@ The explorer reads that project without changing it.
   prerequisite once and keeps the selected goals in order whenever possible. A missing
   relation remains undocumented. The order can include optional recommendations.
 - Both versioned data resources are retrieved on page load. The version dialog can check
-  the public GitHub work branch and archive inventory on demand. A newer branch does
-  not replace a verified release until its data has been explicitly tested and republished.
+  the public GitHub manifest on demand. The sync job verifies the archive, restores it on
+  PostgreSQL 17 and compares the fingerprints before publishing the tested projections.
 - The jacket artwork is illustrative. DM Sans and Lora are bundled with OFL licenses.
 
 ## Accounts
@@ -102,19 +98,16 @@ DB binding and append migrations. Local tests run the same Worker against an iso
 adapter. Only the development server has viewport and example-reader facilities.
 No simulated identity or preview route is included in the deployed Worker.
 
-To independently verify the data, supply a read-only Git checkout containing the pinned
-upstream commit and PostgreSQL 17 binaries. Run as an unprivileged user. The runner uses
-a password-protected disposable cluster on loopback and retains reports in ignored inputs/.
+To regenerate the projections locally on Linux, provide a verified checkout of the upstream
+`work` branch, PostgreSQL 17 and a free loopback port 55438. Run as an unprivileged user.
+The runner retains its private reports and stopped test cluster under ignored `inputs/`.
 
 ```sh
-node scripts/prepare-inputs.mjs /path/to/agregation-bibliography
-PG_BIN=/usr/lib/postgresql/17/bin bash scripts/check-v3.sh bash scripts/replay-325.sh
-bash scripts/check-v3.sh node scripts/test-explorer.mjs
+bash scripts/project-release.sh /path/to/agregation-bibliography /usr/lib/postgresql/17/bin
+npm run build && npm run validate && npm test
 ```
 
-The replay checks the roadmap, the archive checksum, all 23 baseline fingerprints,
-a byte-for-byte export, preview and application of 325, validation of exact edges and cycles,
-all 22 protected fingerprints and the rollback to 324. The test suite compares the entire
+The test suite compares the entire
 reachability relation to the independently exported PostgreSQL closure when present.
 See `logs/metadata/explorer-v3.md` and `logs/metadata/explorer-auth.md` for verification history.
 The password regression registers users against isolated SQLite, revokes sessions, signs in

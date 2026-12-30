@@ -56,12 +56,22 @@ for(const b of m.books.values()){
     assert(!html.includes('undefined'),`invalid record ${id}`);
 }
 console.log('PASS: complete catalogue, field search, groups, record rendering and edition isolation');
+if(data.version===326){
+  assert.equal(m.books.size,2316);
+  assert.equal(data.sources.length,3217);
+  for(const [offset,isbn] of ['9780980232776','9780321982384','9780470458310','9780321977069','9780486676203','9780470054567'].entries()){
+    const id=3205+offset;
+    assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
+    assert(notice(m,m.books.get(id)).includes('/blob/'+data.commit+'/data/review/ouvrages-candidats-325.csv'));
+  }
+  console.log('PASS: six additions searchable by ISBN with pinned CSV sources');
+}
 if(exists('inputs/source-files.json')){
   const filenames=new Set(JSON.parse(read('inputs/source-files.json')));
-  for(const source of data.sources)assert(filenames.has('data/csv/'+source.source_filename));
-  for(const b of m.books.values())for(const match of notice(m,b).matchAll(/\/(data\/csv(?:_repaired)?\/[^"]+)"/g))
+  for(const source of data.sources)assert(filenames.has('data/csv/'+source.source_filename)||filenames.has('data/review/'+source.source_filename));
+  for(const b of m.books.values())for(const match of notice(m,b).matchAll(/\/(data\/(?:csv(?:_repaired)?|review)\/[^"]+)"/g))
     assert(filenames.has(decodeURIComponent(match[1])),match[1]);
-  console.log('PASS: 3,211 citations and linked CSV paths in pinned work tree');
+  console.log('PASS: '+data.sources.length+' citations and linked CSV paths in pinned work tree');
 }
 const pairs=[];
 for(const [id,b] of m.books){

@@ -66,7 +66,8 @@ export function notice(m,b){
     ${sources.length?sources.map(s=>{
       const repaired=['animathor.fr__','megamathsblog.blogspot.com__','perso.ens-rennes.fr__','sites.google.com__site__','sites.google.com__view__','www.agregorio.net__'].some(prefix=>s.source_filename.startsWith(prefix));
       const key=encodeURIComponent(s.source_filename);
-      return `<div class="citation">${external(root+'data/csv/'+key,s.source_filename.split('__')[0])}
+      const directory=s.source_filename==='ouvrages-candidats-325.csv'?'review':'csv';
+      return `<div class="citation">${external(repo+'/blob/'+m.commit+'/data/'+directory+'/'+key,s.source_filename.split('__')[0])}
         <p>${esc(s.source_filename)}</p><span>Ligne source ${esc(s.row??'inconnue')}</span>
         ${repaired?' · '+external(root+'data/csv_repaired/'+key,'CSV réparé'):''}</div>`;
     }).join(''):b.reference?'':'<p class="muted">Aucune source associée à cette notice.</p>'}
@@ -180,7 +181,7 @@ export const about=data=>`<p>L’archive PostgreSQL ${data.version} et son graph
   <div><dt>Révision</dt><dd>${external(repo+'/commit/'+data.commit,data.commit.slice(0,12))}</dd></div>
   <div><dt>SHA-256</dt><dd><code>${esc(data.sha256)}</code></dd></div></dl>
   <div class="about-links">
-  ${external(root+'logs/metadata/324_restore_verification.md','Journal de vérification')}
+  ${external(repo+'/blob/'+data.commit+'/logs/metadata/'+data.version+'_execution.md','Journal de vérification')}
   ${external(root+'logs/metadata/325_execution.md','Validation du graphe 325')}
   ${external(root+'docs/database_design.md','Schéma de la base')}
   ${external(root+'data/drawio/mathematics-roadmap.drawio','Carte des mathématiques')}

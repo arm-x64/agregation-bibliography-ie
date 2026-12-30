@@ -39,37 +39,19 @@ jobs:
           if(!Number.isSafeInteger(m.books) || m.books<1) throw Error('Invalid book count');
           fs.writeFileSync('inputs/release.json',JSON.stringify(m));
           JS
+          python3 -B scripts/prepare-exports.py
           ARCHIVE=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).archive")
           SHA256=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).sha256")
           CHECKPOINT=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).checkpoint")
           BOOKS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).books")
           FINGERPRINTS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).fingerprints")
-          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$ARCHIVE" -o inputs/catalogue.dump
-          printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
-          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$FINGERPRINTS" -o inputs/catalogue.fingerprints.txt
-          curl -fsSL https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/sql/diagnostics/reviewed_catalogue_fingerprints.sql -o inputs/fingerprints.sql
           HEAD=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).source_commit")
-          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid manifest source_commit' >&2; exit 1; }
+          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/$HEAD/$ARCHIVE" -o inputs/catalogue.dump
+          printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
+          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/$HEAD/$FINGERPRINTS" -o inputs/catalogue.fingerprints.txt
+          curl -fsSL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/$HEAD/sql/diagnostics/reviewed_catalogue_fingerprints.sql" -o inputs/fingerprints.sql
           echo "CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
           echo "BOOKS=$BOOKS" >> "$GITHUB_ENV"
-          echo "UPSTREAM_HEAD=$HEAD" >> "$GITHUB_ENV"
-      - name: Prepare checkpoint-specific SQL exports
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, re
-          m=json.loads(pathlib.Path('inputs/release.json').read_text())
-          checkpoint=str(m['checkpoint']); head=os.environ['UPSTREAM_HEAD']; sha=m['sha256']
-          sql=pathlib.Path('scripts/export.sql').read_text()
-          sql=re.sub(r"'version',\d+", "'version',"+checkpoint, sql)
-          sql=re.sub(r"'commit','[0-9a-f]{40}'", "'commit','"+head+"'", sql)
-          sql=re.sub(r"'sha256','[0-9a-f]{64}'", "'sha256','"+sha+"'", sql)
-          pathlib.Path('inputs/export.dynamic.sql').write_text(sql)
-          graph=pathlib.Path('scripts/export-graph.sql').read_text()
-          graph=re.sub(r"'checkpoint',\d+", "'checkpoint',"+checkpoint, graph)
-          graph=re.sub(r"'step',\d+", "'step',"+checkpoint, graph)
-          graph=re.sub(r"'commit','[0-9a-f]{40}'", "'commit','"+head+"'", graph)
-          pathlib.Path('inputs/export-graph.dynamic.sql').write_text(graph)
-          PY
       - name: Restore PostgreSQL 17 and regenerate JSON projections
         run: |
           set -euo pipefail

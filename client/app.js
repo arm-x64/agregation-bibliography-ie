@@ -414,7 +414,9 @@ async function init(){
     document.head.append(stylesheet);
   }
   const [base,graph,account]=await Promise.all([getJson('./catalogue.json'),getJson('./graph.json'),getJson('/api/account').catch(()=>({signed:false,offline:true}))]);
-  if(base.version!==graph.checkpoint||graph.step!==base.version||base.books.length!==2310||graph.dependencies.length!==base.dependencies.length)throw Error('Version de catalogue incompatible');
+  if(base.version!==graph.checkpoint||graph.step!==base.version||base.commit!==graph.commit||
+     !base.books.length||JSON.stringify(base.dependencies)!==JSON.stringify(graph.dependencies))
+    throw Error('Version de catalogue incompatible');
   snapshot={...base,...graph};session=account;
   if(session.library)Object.assign(filterLabels,{saved:'Mes favoris',personal:'Mes créations et modifications'});
   m=model(withLibrary(snapshot,session.library));
