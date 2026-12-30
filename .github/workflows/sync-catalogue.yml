@@ -40,7 +40,8 @@ jobs:
           printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
           curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$FINGERPRINTS" -o inputs/catalogue.fingerprints.txt
           curl -fsSL https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/sql/diagnostics/reviewed_catalogue_fingerprints.sql -o inputs/fingerprints.sql
-          HEAD=$(curl -fsSL https://api.github.com/repos/arm-x64/agregation-bibliography/branches/work | node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(0,"utf8")).commit.sha)')
+          HEAD=$(git ls-remote https://github.com/arm-x64/agregation-bibliography.git refs/heads/work | awk '{print $1}')
+          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo 'Unable to resolve upstream work commit' >&2; exit 1; }
           echo "CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
           echo "UPSTREAM_HEAD=$HEAD" >> "$GITHUB_ENV"
       - name: Prepare checkpoint-specific SQL exports
@@ -73,8 +74,8 @@ jobs:
             pg_restore -1 --no-owner --no-acl -d catalogue inputs/catalogue.dump
             psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/export.dynamic.sql > client/catalogue.json
             psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/export-graph.dynamic.sql > client/graph.json
-            psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/fingerprints.sql > inputs/restored.fingerprints.txt
-            psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f scripts/closure.sql > inputs/sql-closure.json
+            psql -XqAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/fingerprints.sql > inputs/restored.fingerprints.txt
+            psql -XqAt -v ON_ERROR_STOP=1 -d catalogue -f scripts/closure.sql > inputs/sql-closure.json
           '
       - name: Validate projections and run regression tests
         run: |
