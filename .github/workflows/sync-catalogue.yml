@@ -68,7 +68,6 @@ jobs:
             install -d -o postgres -g postgres /tmp/pgdata
             su postgres -s /bin/bash -c "initdb -D /tmp/pgdata -U postgres --locale=C.utf8 --auth=trust >/dev/null"
             su postgres -s /bin/bash -c "pg_ctl -D /tmp/pgdata -o '-h 127.0.0.1 -p 55439' -w start >/dev/null"
-            trap "su postgres -s /bin/bash -c \"pg_ctl -D /tmp/pgdata -m fast -w stop >/dev/null\"" EXIT
             export PGHOST=127.0.0.1 PGPORT=55439 PGUSER=postgres
             createdb -T template0 catalogue
             pg_restore -1 --no-owner --no-acl -d catalogue inputs/catalogue.dump
