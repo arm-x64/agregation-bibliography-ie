@@ -35,7 +35,7 @@ jobs:
           CHECKPOINT=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).checkpoint")
           curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$ARCHIVE" -o inputs/catalogue.dump
           printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
-          HEAD=$(curl -fsSL https://api.github.com/repos/arm-x64/agregation-bibliography/branches/work | node -pe 'JSON.parse(fs.readFileSync(0,"utf8")).commit.sha')
+          HEAD=$(curl -fsSL https://api.github.com/repos/arm-x64/agregation-bibliography/branches/work | node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(0,"utf8")).commit.sha)')
           echo "CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
           echo "UPSTREAM_HEAD=$HEAD" >> "$GITHUB_ENV"
       - name: Prepare checkpoint-specific SQL exports
@@ -58,7 +58,7 @@ jobs:
       - name: Restore PostgreSQL 17 and regenerate JSON projections
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD:/work" -w /work postgres:17 bash -euc '
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --entrypoint bash -v "$PWD:/work" -w /work postgres:17 -euc '
             initdb -D /tmp/pgdata -U postgres --auth=trust >/dev/null
             pg_ctl -D /tmp/pgdata -o "-h 127.0.0.1 -p 55439" -w start >/dev/null
             trap "pg_ctl -D /tmp/pgdata -m fast -w stop >/dev/null" EXIT

@@ -31,4 +31,4 @@ for(const s of data.sources)assert(m.books.has(s.book_id));
 assert(m.direct(526).some(e=>e.prerequisite_id===2037&&e.kind==='ESSENTIAL'));
 assert(m.closure(526).has(1693));assert(!m.closure(526,'essential').has(1693));
 const merged=m.order([526,3097]);assert.equal(new Set(merged).size,merged.length);const ix=new Map(merged.map((id,i)=>[id,i]));for(const id of merged)for(const e of m.direct(id))assert(ix.get(e.prerequisite_id)<ix.get(id));
-console.log(JSON.stringify({books:m.books.size,citations:data.sources.length,links:m.edges.length,essential:8,recommended:14,reachablePairs:pairs,depth,linkedBooks:linked,missingSubject:m.search('','__none__').length,tests:'PASS'}));
+console.log(JSON.stringify({books:m.books.size,citations:data.sources.length,links:m.edges.length,essential:8,recommended:m.edges.filter(e=>e.kind==='RECOMMENDED').length,reachablePairs:pairs,depth,linkedBooks:linked,missingSubject:m.search('','__none__').length,tests:'PASS'}));
