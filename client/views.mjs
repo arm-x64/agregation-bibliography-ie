@@ -57,7 +57,7 @@ export function notice(m,b){
   const fields=[['Titre',b.title],['Sous-titre',b.subtitle],['Auteurs',b.authors],['Éditeur',b.publisher],['Édition',b.edition_label],['Volume',b.volume],['Année',b.publication_year],['ISBN',b.isbn],['Domaine',b.subject],['Langue',b.language],['Identifiant',b.book_id],['Notes',b.notes]];
   return `<div class="notice-layout"><section><h2>Notice bibliographique</h2>
     <dl>${fields.filter(([k,v])=>v||!['Sous-titre','Notes','Volume','Langue'].includes(k)).map(([k,v])=>`<div><dt>${k}</dt><dd>${v?esc(v):'<span class="muted">Non renseigné</span>'}</dd></div>`).join('')}</dl>
-    ${b.personal?'':`<button data-action="version" class="link">${icon('database',16)}Catalogue ${m.version} · Graphe ${m.step} · ${m.commit.slice(0,7)}</button>`}
+    ${b.personal?'':`<button data-action="version" class="link">${icon('database',16)}Catalogue ${m.version} · Graphe ${m.step} · ${(m.commit||'').slice(0,7)}</button>`}
     <div class="record-tools"><button class="outline" data-intent="edit">${icon('pen')}Modifier ma version</button>${addLink}</div>
   </section>
   <section><h2>Sources <span class="badge">${sources.length+Number(!!b.reference)}</span></h2>
