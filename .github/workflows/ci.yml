@@ -1,0 +1,33 @@
+name: Explorer CI
+
+on:
+  push:
+    branches: [main, "infra/**"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build
+        run: npm run build
+      - name: Validate Worker bundle
+        run: npm run validate
+      - name: Regression tests
+        run: npm test
+      - name: Syntax checks
+        run: |
+          node --check worker/index.js
+          node --check worker/auth.js
+          node --check worker/library.js
+          node --check worker/koha.js
+          node --check client/app.js

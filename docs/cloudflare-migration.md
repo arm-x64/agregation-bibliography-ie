@@ -1,0 +1,78 @@
+# Cloudflare migration: staging first
+
+## Scope and safety
+
+This branch prepares an isolated Cloudflare Workers + D1 staging deployment.
+It does **not** change Infomaniak DNS, ChatGPT Sites, the production domain,
+or any production database. The production cutover remains blocked until the
+data and identity gates below are completed and verified.
+
+## GitHub Actions configuration
+
+Create the GitHub Actions environment `cloudflare-staging` and configure:
+
+- Secret `CLOUDFLARE_API_TOKEN`: scoped to Workers Scripts edit and D1 edit for
+  the target Cloudflare account.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: target account ID.
+- Variable `CF_STAGING_D1_DATABASE_ID`: ID of a newly created, empty staging D1 database.
+
+Run **Deploy Cloudflare staging** manually. It reruns CI, applies the existing
+additive Drizzle migrations, and deploys to a workers.dev hostname. It does not
+attach a custom domain.
+
+## Mandatory production cutover gates
+
+### 1. Existing private data
+
+The current ChatGPT Sites Worker receives its D1 binding from the hosting
+platform. This repository does not contain an export of that managed database.
+The new Cloudflare D1 database is independent and empty. Do not point production
+traffic at it until a complete, encrypted export/import has been performed and
+verified for:
+
+- `reader_libraries` (including every revision and private book/edge/plan);
+- `reader_login` (password verifiers, salts and KDF versions);
+- `reader_session` (sessions should normally be invalidated at cutover);
+- `request_budget` (short-lived throttling state need not be migrated).
+
+Never commit database exports, password verifiers, salts, session tokens or
+reader content to Git. Transfer them through an encrypted, access-controlled
+migration channel. Compare row counts, owners, library IDs, revisions and
+canonical data hashes before cutover.
+
+### 2. ChatGPT identity
+
+The existing Sites host injects `oai-authenticated-user-id` and
+`oai-authenticated-user-email` headers and handles the ChatGPT sign-in,
+callback and sign-out routes. Those headers and routes are platform-managed;
+a standalone Cloudflare Worker will not receive them automatically.
+
+The independent username/password flow is implemented in this repository,
+but ChatGPT sign-in is **not yet portable**. Before production cutover, implement
+and test a supported OAuth/OIDC identity flow or retain an identity bridge.
+Do not silently remove ChatGPT sign-in or reassign existing ChatGPT-owned
+libraries.
+
+### 3. Application release data
+
+The current frontend bundles `client/catalogue.json` and `client/graph.json`.
+The upstream manifest is the source of truth for future releases, but this
+staging workflow currently validates and deploys the checked-in assets; it does
+not yet restore PostgreSQL archives and regenerate those assets from the latest
+manifest. That release-data ingestion job must be completed before enabling
+automatic production releases.
+
+### 4. Domain and DNS
+
+The domain currently points to ChatGPT Sites. Keep the existing Infomaniak DNS
+records unchanged during staging. For a Cloudflare Workers custom domain, the
+zone must be onboarded and the required DNS/zone configuration completed.
+Schedule that separately after staging, data migration, identity validation,
+and rollback rehearsal. Do not delete the ChatGPT Sites verification records
+until the cutover is complete and the old site is no longer needed.
+
+## Rollback
+
+Before cutover, retain the ChatGPT Sites deployment and its managed D1 data.
+A rollback consists of restoring the existing DNS target and verifying the
+original site. Never use a destructive D1 migration as a rollback strategy.
