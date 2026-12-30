@@ -154,7 +154,7 @@ export function model(data) {
     append(rows,key,b.book_id);
   }
   const ambiguous=new Set([...rows.values()].filter(ids=>ids.length>1).flat());
-  return {books,edges,out,incoming,sources,links,sorted,direct,closure,order,levels,search,traverse,subjects,domains,ambiguous};
+  return {version:data.version,step:data.step,commit:data.commit,sha256:data.sha256,books,edges,out,incoming,sources,links,sorted,direct,closure,order,levels,search,traverse,subjects,domains,ambiguous};
 }
 export function readPlan(storage,m) {
   function read(k){try{return storage?.getItem('agreg324-'+k)}catch{return null}}
