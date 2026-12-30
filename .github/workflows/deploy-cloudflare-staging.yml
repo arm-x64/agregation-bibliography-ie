@@ -2,7 +2,7 @@ name: Deploy Cloudflare staging
 
 on:
   push:
-    branches: [main, feature/live-catalogue-sync]
+    branches: [main]
     paths:
       - 'client/**'
       - 'worker/**'
