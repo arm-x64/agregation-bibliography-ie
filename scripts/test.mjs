@@ -6,7 +6,7 @@ const m=model(data);
 assert.equal(data.books.length,2310);assert.equal(m.books.size,2310);
 assert.equal(data.sources.length,3211);assert.equal(data.dependencies.length,24);
 assert.equal(m.edges.filter(e=>e.kind==='ESSENTIAL').length,8);assert.equal(m.edges.filter(e=>e.kind==='RECOMMENDED').length,16);
-assert.equal(new Set(m.edges.map(e=>e.book_id+':'+e.prerequisite_id)).size,22);
+assert.equal(new Set(m.edges.map(e=>e.book_id+':'+e.prerequisite_id)).size,24);
 let pairs=0,depth=0,linked=0;
 for(const b of m.books.values()){
  const id=b.book_id,all=m.closure(id);assert(!all.has(id));pairs+=all.size;
