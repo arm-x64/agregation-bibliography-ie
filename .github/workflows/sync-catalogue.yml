@@ -99,9 +99,10 @@ jobs:
           npm test
       - name: Commit changed projections
         run: |
-          if git diff --quiet -- client/catalogue.json client/graph.json; then echo "Already current"; exit 0; fi
+          git add client/catalogue.json client/graph.json
+          git add -f inputs/catalogue-latest.json inputs/catalogue.fingerprints.txt inputs/sql-closure.json
+          if git diff --cached --quiet; then echo "Already current"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add client/catalogue.json client/graph.json inputs/catalogue-latest.json inputs/catalogue.fingerprints.txt inputs/sql-closure.json
           git commit -m "Sync catalogue checkpoint $CHECKPOINT"
           git push
