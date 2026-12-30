@@ -51,6 +51,7 @@ jobs:
             "main":"dist/server/index.js",
             "compatibility_date":"2026-12-30",
             "workers_dev":true,
+            "previews":{},
             "d1_databases":[{"binding":"DB","database_name":"invariant-bibliography-staging","database_id":id,"migrations_dir":"drizzle"}]
           };
           await writeFile("wrangler.jsonc",JSON.stringify(config,null,2)+"\n");

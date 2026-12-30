@@ -120,7 +120,7 @@ jobs:
           import {writeFile} from 'node:fs/promises';
           const id=process.env.CF_D1_DATABASE_ID;
           if(!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid CF_STAGING_D1_DATABASE_ID');
-          const config={"$schema":"node_modules/wrangler/config-schema.json","name":"invariant-bibliography-staging","main":"dist/server/index.js","compatibility_date":"2026-12-30","workers_dev":true,"d1_databases":[{"binding":"DB","database_name":"invariant-bibliography-staging","database_id":id,"migrations_dir":"drizzle"}]};
+          const config={"$schema":"node_modules/wrangler/config-schema.json","name":"invariant-bibliography-staging","main":"dist/server/index.js","compatibility_date":"2026-12-30","workers_dev":true,"previews":{},"d1_databases":[{"binding":"DB","database_name":"invariant-bibliography-staging","database_id":id,"migrations_dir":"drizzle"}]};
           await writeFile('wrangler.jsonc',JSON.stringify(config,null,2)+'\n');
           JS
       - name: Apply additive D1 migrations
