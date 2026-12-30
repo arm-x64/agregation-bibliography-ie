@@ -1,0 +1,7 @@
+CREATE TABLE reader_libraries (
+  owner TEXT PRIMARY KEY NOT NULL,
+  library_id TEXT UNIQUE NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

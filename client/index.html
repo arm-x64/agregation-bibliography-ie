@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Bibliothèque d’agrégation · Catalogue 324 · Graphe 325</title>
+  <meta name="description" content="Parcourez les 2 310 ouvrages du catalogue de l’agrégation de mathématiques, leurs sources et les liens de lecture documentés.">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="preload" href="./fonts/DMSans_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./fonts/Lora_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./library.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Accéder au contenu</a>
+  <header id="bar">
+    <a class="brand" href="#catalogue"><img src="./mark.svg" alt="" width="39" height="39">Bibliothèque d’agrégation</a>
+    <nav id="navigation" aria-label="Navigation principale"></nav>
+    <div id="utilities"></div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="catalogue" aria-label="Catalogue" hidden>
+      <button id="open-results" class="mobile-search" data-action="show-library"></button>
+      <div id="shade" data-action="hide-library" hidden></div>
+      <aside id="library" aria-label="Recherche et résultats">
+        <div class="filters">
+          <div class="mobile-heading"><strong>Catalogue</strong><span id="dismiss"></span></div>
+          <div class="search-wrap"><span id="glass"></span>
+            <input id="query" type="search" aria-label="Rechercher dans les ouvrages" placeholder="Titre, auteur, domaine, ISBN…" autocomplete="off" spellcheck="false">
+            <button type="button" class="key" data-action="clear-query" aria-label="Effacer la recherche" hidden>×</button><kbd>/</kbd>
+          </div>
+          <div class="filter-row">
+            <button id="domain" data-action="domains"></button>
+            <button id="filters" data-action="filters"></button>
+          </div>
+          <div id="active-filters"></div>
+          <div class="results-bar">
+            <span id="count" aria-live="polite"></span>
+            <label id="sort-label"><span id="sort-icon"></span><span id="sort-text"></span><span id="sort-down"></span>
+              <select id="sort" aria-label="Trier le catalogue">
+                <option value="featured">Pertinence</option>
+                <option value="title">Titre A–Z</option>
+                <option value="author">Auteur A–Z</option>
+                <option value="recent">Plus récents</option>
+                <option value="prereqs">Prérequis</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="results" role="list" aria-label="Ouvrages"></div>
+        <div id="pages"></div>
+      </aside>
+      <article id="article" aria-label="Ouvrage sélectionné">
+        <section id="record"></section>
+        <div class="tabs" id="tabs"></div>
+        <section id="detail"></section>
+      </article>
+    </section>
+    <section id="global" class="screen" hidden></section>
+    <section id="plan" class="screen" hidden></section>
+    <section id="shelf" class="screen" hidden></section>
+    <p id="status" role="status">Chargement du catalogue…</p>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-heading"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Activez JavaScript pour parcourir le catalogue.</noscript>
+</body>
+</html>

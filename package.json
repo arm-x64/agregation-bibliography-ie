@@ -1,0 +1,11 @@
+{
+  "name": "bibliotheque-agregation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/preview.mjs",
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "test": "node scripts/test.mjs && node scripts/test-explorer.mjs && node scripts/test-account.mjs && node scripts/test-access.mjs && node scripts/test-koha.mjs"
+  }
+}

@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import site from '../dist/server/index.js';
+import {database} from './local-store.mjs';
+import {readFileSync} from 'node:fs';
+const DB=database();
+const origin='https://test.example';
+async function call(user,payload,status=200,session={},custom={}){
+  const headers={'content-type':'application/json','x-bibliotheque':'1',origin,...custom};
+  if(user){
+    headers['oai-authenticated-user-id']=user;
+    headers['oai-authenticated-user-email']=user+'@example.test';
+  }
+  const opts=payload?{method:'POST',body:JSON.stringify({keyId:session.key,revision:session.revision,...payload})}:{};
+  const r=await site.fetch(new Request(origin+'/api/account',{headers,...opts}),{DB});
+  const body=await r.json();
+  assert.equal(r.status,status,JSON.stringify(body).slice(0,200));
+  assert.match(r.headers.get('cache-control'),/no-store/);
+  return body;
+}
+const revisions=new Set();
+for(const name of ['catalogue.json','graph.json','app.js','index.html','views.mjs','library.mjs','graph.mjs','ui.mjs','fonts/Lora_700Bold.ttf']){
+  const r=await site.fetch(new Request(origin+'/'+name),{DB});
+  assert.equal(r.status,200);
+  if(name.endsWith('.html'))assert.equal(r.headers.get('cache-control'),'no-store');
+  if(/\.(m?js|html)$/.test(name)){
+    const content=await r.text();
+    assert.match(content,/\?rev=[a-f0-9]{16}/);
+    assert.doesNotMatch(content,/['"]\.\/[\w-]+\.(?:m?js|css|json)['"]/);
+    for(const [,rev] of content.matchAll(/\?rev=([a-f0-9]{16})/g))revisions.add(rev);
+    assert.equal(content.replace(/\?rev=[a-f0-9]{16}/g,''),readFileSync('client/'+name,'utf8'));
+  }else assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync('client/'+name));
+}
+assert.equal(revisions.size,1);
+console.log('PASS: fresh HTML and consistent versioning of all stylesheet, module and data URLs');
+assert.equal((await site.fetch(new Request(origin+'/drizzle/0000_libraries.sql'),{DB})).status,404);
+assert.deepEqual(await call(null),{signed:false});
+const register={action:'register',name:'Essai'};
+await call(null,register,401);
+await call('a',register,403,{},{origin:'https://outside.example'});
+await call('a',register,403,{},{"x-bibliotheque":""});
+assert.equal((await call('a')).library,null);
+let a=await call('a',register);
+await call('a',register,409);
+const b=await call('b',{...register,name:'Autre'});
+assert.notEqual(a.key,b.key);
+const save={action:'save',id:3007,saved:true};
+await call('b',save,409,a);
+const stale=a;
+a=await call('a',save,200,a);
+await call('a',{...save,saved:false},409,stale);
+assert.deepEqual(a.library.saved,[3007]);
+assert.deepEqual((await call('b')).library.saved,[]);
+console.log('PASS: public assets, signed-out access, registration, request origin, two-account isolation, stale revisions');
+const book={action:'book',fields:{title:'Un test <script>',authors:'A. Exemple',subject:'Topologie',publication_year:'2006',reference:'un cours'}};
+await call('a',{action:'book',fields:{title:' '}},422,a);
+a=await call('a',book,200,a);
+const id=a.bookId;
+assert(id>1000000);assert(a.library.saved.includes(id));
+await call('b',{action:'save',id,saved:true},422,b);
+a=await call('a',{...book,id,fields:{...book.fields,title:'Titre révisé'}},200,a);
+assert.equal(a.library.books[0].title,'Titre révisé');
+a=await call('a',{...book,id:756},200,a);
+assert.equal(a.library.books[0].book_id,756);
+a=await call('a',{action:'resetBook',id:756},200,a);
+const edge={action:'edge',prerequisite_id:526,book_id:id,kind:'ESSENTIAL',note:'Raison <svg>',reference:'Source'};
+a=await call('a',edge,200,a);
+await call('a',edge,422,a);
+await call('a',{...edge,book_id:0},422,a);
+await call('a',{...edge,book_id:526},422,a);
+await call('a',{...edge,kind:'OTHER'},422,a);
+await call('a',{...edge,book_id:756,prerequisite_id:id},422,a);
+await call('a',{...edge,book_id:756,prerequisite_id:2993},422,a);
+a=await call('a',{...edge,previous:'526-'+id,kind:'RECOMMENDED',note:'Relecture'},200,a);
+assert.equal(a.library.edges[0].kind,'RECOMMENDED');
+a=await call('a',{...edge,previous:'756-1105',prerequisite_id:756,book_id:1105},200,a);
+assert.equal(a.library.edges.length,2);
+a=await call('a',{action:'resetEdge',key:'756-1105'},200,a);
+const plan={targets:[id,3007],read:[756],scope:'essential'};
+a=await call('a',{action:'plan',plan},200,a);
+assert.deepEqual((await call('a')).library.plan,plan);
+assert.deepEqual((await call('b')).library,b.library);
+console.log('PASS: book saves, create, update, revert, private relationships, duplicate and cycle rejection, synced reading plan');
+a=await call('a',{action:'resetBook',id},200,a);
+assert.deepEqual(a.library.plan.targets,[3007]);assert.deepEqual(a.library.edges,[]);
+assert(!a.library.saved.includes(id));assert.equal(a.library.books.length,0);
+assert.deepEqual((await call('a')).library,a.library);
+console.log('PASS: deletion affects only the matching private book and references');
+DB.close();
