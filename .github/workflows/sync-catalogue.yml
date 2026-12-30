@@ -1,0 +1,156 @@
+name: Sync latest bibliography catalogue
+on:
+  push:
+    branches: [feature/live-catalogue-sync]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-latest-catalogue
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: cloudflare-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Fetch and verify upstream release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inputs
+          curl -fsSL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?run=${GITHUB_RUN_ID}" -o inputs/catalogue-latest.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const m=JSON.parse(fs.readFileSync('inputs/catalogue-latest.json','utf8'));
+          if(m.schema_version!==1 || !Number.isSafeInteger(m.checkpoint) || m.checkpoint<1) throw Error('Invalid manifest');
+          if(!/^dump\/agregation-enriched-\d+-\d+\.dump$/.test(m.archive)) throw Error('Unexpected archive path');
+          if(!/^[a-f0-9]{64}$/.test(m.sha256)) throw Error('Invalid SHA-256');
+          if(m.archive.match(/-(\d+)\.dump$/)?.[1]!==String(m.checkpoint)) throw Error('Archive/checkpoint mismatch');
+          fs.writeFileSync('inputs/release.json',JSON.stringify(m));
+          JS
+          ARCHIVE=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).archive")
+          SHA256=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).sha256")
+          CHECKPOINT=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).checkpoint")
+          BOOKS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).books")
+          FINGERPRINTS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).fingerprints")
+          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$ARCHIVE" -o inputs/catalogue.dump
+          printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
+          curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$FINGERPRINTS" -o inputs/catalogue.fingerprints.txt
+          curl -fsSL https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/sql/diagnostics/reviewed_catalogue_fingerprints.sql -o inputs/fingerprints.sql
+          HEAD=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).source_commit")
+          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid manifest source_commit' >&2; exit 1; }
+          echo "CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
+          echo "BOOKS=$BOOKS" >> "$GITHUB_ENV"
+          echo "UPSTREAM_HEAD=$HEAD" >> "$GITHUB_ENV"
+      - name: Prepare checkpoint-specific SQL exports
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          m=json.loads(pathlib.Path('inputs/release.json').read_text())
+          checkpoint=str(m['checkpoint']); head=os.environ['UPSTREAM_HEAD']; sha=m['sha256']
+          sql=pathlib.Path('scripts/export.sql').read_text()
+          sql=re.sub(r"'version',\d+", "'version',"+checkpoint, sql)
+          sql=re.sub(r"'commit','[0-9a-f]{40}'", "'commit','"+head+"'", sql)
+          sql=re.sub(r"'sha256','[0-9a-f]{64}'", "'sha256','"+sha+"'", sql)
+          pathlib.Path('inputs/export.dynamic.sql').write_text(sql)
+          graph=pathlib.Path('scripts/export-graph.sql').read_text()
+          graph=re.sub(r"'checkpoint',\d+", "'checkpoint',"+checkpoint, graph)
+          graph=re.sub(r"'step',\d+", "'step',"+checkpoint, graph)
+          graph=re.sub(r"'commit','[0-9a-f]{40}'", "'commit','"+head+"'", graph)
+          pathlib.Path('inputs/export-graph.dynamic.sql').write_text(graph)
+          PY
+      - name: Restore PostgreSQL 17 and regenerate JSON projections
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash -v "$PWD:/work" -w /work postgres:17 -euc '
+            install -d -o postgres -g postgres /tmp/pgdata
+            runuser -u postgres -- initdb -D /tmp/pgdata -U postgres --locale=C.utf8 --auth=trust >/dev/null
+            runuser -u postgres -- pg_ctl -D /tmp/pgdata -o "-h 127.0.0.1 -p 55439" -w start >/dev/null
+            export PGHOST=127.0.0.1 PGPORT=55439 PGUSER=postgres
+            createdb -T template0 catalogue
+            pg_restore -1 --no-owner --no-acl -d catalogue inputs/catalogue.dump
+            psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/export.dynamic.sql > client/catalogue.json
+            psql -XAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/export-graph.dynamic.sql > client/graph.json
+            psql -XqAt -v ON_ERROR_STOP=1 -d catalogue -f inputs/fingerprints.sql > inputs/restored.fingerprints.txt
+            psql -XqAt -v ON_ERROR_STOP=1 -d catalogue -f scripts/closure.sql > inputs/sql-closure.json
+          '
+      - name: Validate projections and run regression tests
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const base=JSON.parse(fs.readFileSync('client/catalogue.json','utf8'));
+          const graph=JSON.parse(fs.readFileSync('client/graph.json','utf8'));
+          assert.equal(base.version,Number(process.env.CHECKPOINT));
+          assert.equal(graph.checkpoint,base.version);
+          assert.equal(graph.step,base.version);
+          assert.equal(base.books.length,Number(process.env.BOOKS));
+          assert.equal(base.dependencies.length,graph.dependencies.length);
+          assert.deepEqual(base.dependencies,graph.dependencies);
+          assert(Number.isInteger(graph.pairs)&&graph.pairs>=0);
+          assert(Number.isInteger(graph.depth)&&graph.depth>=0);
+          console.log(JSON.stringify({checkpoint:base.version,books:base.books.length,sources:base.sources.length,dependencies:base.dependencies.length,pairs:graph.pairs,depth:graph.depth}));
+          JS
+          cmp inputs/catalogue.fingerprints.txt inputs/restored.fingerprints.txt
+          npm run build
+          npm run validate
+          npm test
+      - name: Commit changed projections
+        run: |
+          git add client/catalogue.json client/graph.json
+          git add -f inputs/catalogue-latest.json inputs/catalogue.fingerprints.txt inputs/sql-closure.json
+          if git diff --cached --quiet; then echo "Already current"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync catalogue checkpoint $CHECKPOINT"
+          git push
+
+      - name: Configure isolated Cloudflare staging Worker and D1
+        env:
+          CF_D1_DATABASE_ID: ${{ vars.CF_STAGING_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_D1_DATABASE_ID"
+          node --input-type=module <<'JS'
+          import {writeFile} from 'node:fs/promises';
+          const id=process.env.CF_D1_DATABASE_ID;
+          if(!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid CF_STAGING_D1_DATABASE_ID');
+          const config={"$schema":"node_modules/wrangler/config-schema.json","name":"invariant-bibliography-staging","main":"dist/server/index.js","compatibility_date":"2026-12-30","workers_dev":true,"previews":{},"d1_databases":[{"binding":"DB","database_name":"invariant-bibliography-staging","database_id":id,"migrations_dir":"drizzle"}]};
+          await writeFile('wrangler.jsonc',JSON.stringify(config,null,2)+'\n');
+          JS
+      - name: Apply additive D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 d1 migrations apply invariant-bibliography-staging --remote
+      - name: Deploy synchronized staging Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Verify live checkpoint and graph
+        run: |
+          set -euo pipefail
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/catalogue.json -o /tmp/live-catalogue.json
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/graph.json -o /tmp/live-graph.json
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/api/publication -o /tmp/live-publication.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const base=JSON.parse(fs.readFileSync('/tmp/live-catalogue.json','utf8'));
+          const graph=JSON.parse(fs.readFileSync('/tmp/live-graph.json','utf8'));
+          const publication=JSON.parse(fs.readFileSync('/tmp/live-publication.json','utf8'));
+          assert.equal(base.version,Number(process.env.CHECKPOINT));
+          assert.equal(graph.checkpoint,base.version);
+          assert.equal(graph.step,base.version);
+          assert.equal(publication.checkpoint,base.version);
+          assert.equal(publication.updateAvailable,false);
+          assert.equal(base.books.length,Number(process.env.BOOKS));
+          assert.equal(base.dependencies.length,graph.dependencies.length);
+          console.log(JSON.stringify({checkpoint:base.version,books:base.books.length,dependencies:base.dependencies.length,live:true}));
+          JS

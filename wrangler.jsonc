@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agregation-bibliography-ie",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": true,
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "invariant-bibliography-staging",
+        "database_id": "6145da78-4b8e-48b4-a8c3-61c2de353fe1"
+      }
+    ]
+  }
+}

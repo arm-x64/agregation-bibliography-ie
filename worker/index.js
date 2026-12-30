@@ -4,26 +4,16 @@ const graphInfo=JSON.parse(files['/graph.json'][1]);
 let checked;
 async function publication(){
   if(checked && checked.until>Date.now())return json(checked.result);
-  const github=async path=>{
-    const res=await fetch('https://api.github.com/repos/arm-x64/agregation-bibliography/'+path,{
-      headers:{Accept:'application/vnd.github+json','User-Agent':'Bibliotheque-Agregation-verification'},
-      signal:AbortSignal.timeout(6000)
-    });
-    if(!res.ok)throw new ReaderError('Vérification GitHub indisponible. Le catalogue vérifié reste accessible.',503);
-    return res.json();
-  };
-  const branch=await github('branches/work');
-  const head=branch.commit.sha;
-  insist(/^[0-9a-f]{40}$/.test(head),'Révision introuvable.',502);
-  const tree=await github('git/trees/'+head+'?recursive=1');
-  insist(!tree.truncated && Array.isArray(tree.tree),'Inventaire GitHub incomplet.',502);
-  const paths=new Set(tree.tree.map(i=>i.path));
-  const exports=[...paths].flatMap(p=>{
-    const match=p.match(/^dump\/agregation-enriched-\d+-(\d+)\.dump$/);
-    return match&&paths.has(p+'.sha256')&&paths.has(p.replace(/\.dump$/,'.fingerprints.txt'))?[Number(match[1])]:[];
-  });
-  const result={head,checkpoint:Math.max(0,...exports),step:graphInfo.step,revision:graphInfo.commit};
-  checked={result,until:Date.now()+300000};
+  const res=await fetch('https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?refresh='+Date.now(),{headers:{Accept:'application/json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(6000),cache:'no-store'});
+  if(!res.ok)throw new ReaderError('Manifest GitHub indisponible. Le catalogue vérifié reste accessible.',503);
+  const manifest=await res.json();
+  insist(manifest.schema_version===1 && Number.isSafeInteger(manifest.checkpoint) && manifest.checkpoint>0,'Manifest invalide.',502);
+  insist(typeof manifest.archive==='string' && /^dump\/agregation-enriched-\d+-\d+\.dump$/.test(manifest.archive),'Archive du manifest invalide.',502);
+  insist(/^[a-f0-9]{64}$/.test(manifest.sha256||''),'Empreinte du manifest invalide.',502);
+  const head=manifest.source_commit;
+  insist(/^[0-9a-f]{40}$/.test(head||''),'Révision source du manifest invalide.',502);
+  const result={...manifest,head,deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
+  checked={result,until:Date.now()+60000};
   return json(result);
 }
 const common={'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'SAMEORIGIN',

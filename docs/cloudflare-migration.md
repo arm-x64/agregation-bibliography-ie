@@ -16,9 +16,14 @@ Create the GitHub Actions environment `cloudflare-staging` and configure:
 - Variable `CLOUDFLARE_ACCOUNT_ID`: target account ID.
 - Variable `CF_STAGING_D1_DATABASE_ID`: ID of a newly created, empty staging D1 database.
 
-Run **Deploy Cloudflare staging** manually. It reruns CI, applies the existing
-additive Drizzle migrations, and deploys to a workers.dev hostname. It does not
-attach a custom domain.
+Two workflows now operate independently:
+
+- **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits changed projections and deploys the synchronized build to staging.
+- **Deploy Cloudflare staging** runs for source-code changes on `main` or manually. It reruns CI, applies additive Drizzle migrations and deploys the isolated staging Worker.
+
+The sync workflow is also enabled on the migration feature branch for rehearsal. The production/default-branch schedule becomes active when the PR is merged.
+
+Staging URL: `https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev`. It does not attach a custom domain or change `invariant.fun`.
 
 ## Mandatory production cutover gates
 
@@ -55,12 +60,7 @@ libraries.
 
 ### 3. Application release data
 
-The current frontend bundles `client/catalogue.json` and `client/graph.json`.
-The upstream manifest is the source of truth for future releases, but this
-staging workflow currently validates and deploys the checked-in assets; it does
-not yet restore PostgreSQL archives and regenerate those assets from the latest
-manifest. That release-data ingestion job must be completed before enabling
-automatic production releases.
+The frontend serves generated `client/catalogue.json` and `client/graph.json` projections. The stable upstream manifest records the checkpoint, source commit, archive path, SHA-256, fingerprint file and expected book count. The sync job verifies the archive and all database fingerprints after PostgreSQL 17 restoration, regenerates both projections and the closure fixture, and smoke-tests the live staging Worker against the manifest checkpoint. No archive is restored directly by the browser.
 
 ### 4. Domain and DNS
 

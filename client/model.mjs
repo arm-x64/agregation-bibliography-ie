@@ -9,7 +9,7 @@ export const edition = b => [b.publisher, b.publication_year, b.edition_label].f
 export const nameCase = s => (s || '').replace(/\p{Lu}[\p{Lu}\p{M}]{1,}/gu, w =>
   w.length === 2 && /^(CN|II|IV|VI|IX|XI|IR|EN|DE|ET|CP)$/.test(w) ? w : w[0] + w.slice(1).toLocaleLowerCase('fr'));
 export const credit = b => b.authors ? nameCase(b.authors).split('; ').join(', ') : 'Auteur non renseigné';
-export const step = e => e.personal?0:Number(e.note?.match(/^\[(32[1-5])\b/)?.[1]);
+export const step = e => e.personal?0:Number(e.note?.match(/^\[(\d{3,})\b/)?.[1]);
 export const pair=e=>e.prerequisite_id+'-'+e.book_id;
 export function withLibrary(data,library){
   if(!library)return data;
@@ -154,7 +154,7 @@ export function model(data) {
     append(rows,key,b.book_id);
   }
   const ambiguous=new Set([...rows.values()].filter(ids=>ids.length>1).flat());
-  return {books,edges,out,incoming,sources,links,sorted,direct,closure,order,levels,search,traverse,subjects,domains,ambiguous};
+  return {version:data.version,step:data.step,commit:data.commit,sha256:data.sha256,books,edges,out,incoming,sources,links,sorted,direct,closure,order,levels,search,traverse,subjects,domains,ambiguous};
 }
 export function readPlan(storage,m) {
   function read(k){try{return storage?.getItem('agreg324-'+k)}catch{return null}}
@@ -177,7 +177,7 @@ export function storePlan(storage,plan){
 export function exportPath(plan,m,url){
   const chain=m.order(plan.targets,plan.scope);
   const ids=new Set(chain);
-  return ['Bibliothèque d’agrégation — Catalogue 324 · Graphe 325',
+  return ['Bibliothèque d’agrégation — Catalogue '+m.version+' · Graphe '+m.step,
     plan.scope==='all'?'Prérequis essentiels et recommandations':'Prérequis essentiels uniquement','',
     ...chain.map((id,i)=>{
       const b=m.books.get(id);
