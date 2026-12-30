@@ -123,13 +123,13 @@ export function globalView(m,g,group,scope,mode,expanded){
   return `<div class="screen-head"><div><h1>Graphe global</h1>
     <p>${plural(g.nodes.size,'ouvrage')} · ${plural(g.edges.length,'lien')} · ${plural(g.edges.filter(e=>e.kind==='ESSENTIAL').length,'lien essentiel','liens essentiels')}</p></div>
     <div class="plain-select">${icon('layers',17)}<select id="group" aria-label="Groupe de dépendances">
-    <option value="all">Tous les domaines</option>${Object.entries(guides).map(([v,[label]])=>`<option value="${v}" ${group===v?'selected':''}>${label}</option>`).join('')}${m.edges.some(e=>e.personal)||group==='0'?`<option value="0" ${group==='0'?'selected':''}>Mes liens personnels</option>`:''}</select>${icon('down',16)}</div></div>
+    <option value="all">Tous les domaines</option>${[...new Set(m.edges.map(step).filter(Number.isInteger))].sort((a,b)=>a-b).map(v=>`<option value="${v}" ${group===String(v)||group===v?'selected':''}>${guides[v]?.[0]||'Étape '+v}</option>`).join('')}${m.edges.some(e=>e.personal)||group==='0'?`<option value="0" ${group==='0'?'selected':''}>Mes liens personnels</option>`:''}</select>${icon('down',16)}</div></div>
     <div class="graph-box ${expanded?'expanded':''} ${mode==='list'?'list-mode':''}">
       <div class="graph-tools">${legend(scope)}${actions(mode,expanded)}</div>
       ${!g.edges.length?'<div class="no-edges"><h2>Aucun lien pour ces filtres</h2><p>Changez de groupe ou affichez également les recommandations.</p></div>':mode==='graph'?`<div class="graph-area" id="all-map">${graphShell('Graphe global du catalogue')}</div>`:
-        `<div class="relation-list">${['0',...Object.keys(guides)].map(k=>{
+        `<div class="relation-list">${['0',...[...new Set(m.edges.map(step).filter(Number.isInteger))].sort((a,b)=>a-b).map(String)].map(k=>{
           const edges=g.edges.filter(e=>step(e)===+k);
-          return edges.length?`<h3>${guides[k]?.[0]||'Mes liens personnels'}</h3>${edges.map(e=>relationRow(m,e,false,true)).join('')}`:'';
+          return edges.length?`<h3>${k==='0'?'Mes liens personnels':guides[k]?.[0]||'Étape '+k}</h3>${edges.map(e=>relationRow(m,e,false,true)).join('')}`:'';
         }).join('')}</div>`}
       <div class="graph-bottom">${addLink}${scopeSwitch(scope,'global')}</div>
     </div>
