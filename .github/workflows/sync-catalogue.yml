@@ -13,6 +13,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    environment: cloudflare-staging
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +36,7 @@ jobs:
           ARCHIVE=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).archive")
           SHA256=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).sha256")
           CHECKPOINT=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).checkpoint")
+          BOOKS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).books")
           FINGERPRINTS=$(node -p "JSON.parse(require('fs').readFileSync('inputs/release.json')).fingerprints")
           curl -fL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/$ARCHIVE" -o inputs/catalogue.dump
           printf '%s  inputs/catalogue.dump\n' "$SHA256" | sha256sum -c
@@ -43,6 +45,7 @@ jobs:
           HEAD=$(git ls-remote https://github.com/arm-x64/agregation-bibliography.git refs/heads/work | awk '{print $1}')
           [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo 'Unable to resolve upstream work commit' >&2; exit 1; }
           echo "CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
+          echo "BOOKS=$BOOKS" >> "$GITHUB_ENV"
           echo "UPSTREAM_HEAD=$HEAD" >> "$GITHUB_ENV"
       - name: Prepare checkpoint-specific SQL exports
         run: |
@@ -86,7 +89,7 @@ jobs:
           assert.equal(base.version,Number(process.env.CHECKPOINT));
           assert.equal(graph.checkpoint,base.version);
           assert.equal(graph.step,base.version);
-          assert.equal(base.books.length,2310);
+          assert.equal(base.books.length,Number(process.env.BOOKS));
           assert.equal(base.dependencies.length,graph.dependencies.length);
           assert.deepEqual(base.dependencies,graph.dependencies);
           assert(Number.isInteger(graph.pairs)&&graph.pairs>=0);
@@ -106,3 +109,48 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Sync catalogue checkpoint $CHECKPOINT"
           git push
+
+      - name: Configure isolated Cloudflare staging Worker and D1
+        env:
+          CF_D1_DATABASE_ID: ${{ vars.CF_STAGING_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_D1_DATABASE_ID"
+          node --input-type=module <<'JS'
+          import {writeFile} from 'node:fs/promises';
+          const id=process.env.CF_D1_DATABASE_ID;
+          if(!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid CF_STAGING_D1_DATABASE_ID');
+          const config={"$schema":"node_modules/wrangler/config-schema.json","name":"invariant-bibliography-staging","main":"dist/server/index.js","compatibility_date":"2026-12-30","workers_dev":true,"d1_databases":[{"binding":"DB","database_name":"invariant-bibliography-staging","database_id":id,"migrations_dir":"drizzle"}]};
+          await writeFile('wrangler.jsonc',JSON.stringify(config,null,2)+'\n');
+          JS
+      - name: Apply additive D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 d1 migrations apply invariant-bibliography-staging --remote
+      - name: Deploy synchronized staging Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Verify live checkpoint and graph
+        run: |
+          set -euo pipefail
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/catalogue.json -o /tmp/live-catalogue.json
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/graph.json -o /tmp/live-graph.json
+          curl -fsSL https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev/api/publication -o /tmp/live-publication.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const base=JSON.parse(fs.readFileSync('/tmp/live-catalogue.json','utf8'));
+          const graph=JSON.parse(fs.readFileSync('/tmp/live-graph.json','utf8'));
+          const publication=JSON.parse(fs.readFileSync('/tmp/live-publication.json','utf8'));
+          assert.equal(base.version,Number(process.env.CHECKPOINT));
+          assert.equal(graph.checkpoint,base.version);
+          assert.equal(graph.step,base.version);
+          assert.equal(publication.checkpoint,base.version);
+          assert.equal(publication.updateAvailable,false);
+          assert.equal(base.books.length,Number(process.env.BOOKS));
+          assert.equal(base.dependencies.length,graph.dependencies.length);
+          console.log(JSON.stringify({checkpoint:base.version,books:base.books.length,dependencies:base.dependencies.length,live:true}));
+          JS
