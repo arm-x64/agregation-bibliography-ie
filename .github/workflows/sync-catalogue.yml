@@ -1,5 +1,7 @@
 name: Sync latest bibliography catalogue
 on:
+  push:
+    branches: [main, feature/live-catalogue-sync]
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -14,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref }}
       - name: Fetch and verify upstream release
         shell: bash
         run: |
