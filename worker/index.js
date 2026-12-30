@@ -4,7 +4,7 @@ const graphInfo=JSON.parse(files['/graph.json'][1]);
 let checked;
 async function publication(){
   if(checked && checked.until>Date.now())return json(checked.result);
-  const res=await fetch('https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000),cache:'no-store'});
+  const res=await fetch('https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?refresh='+Date.now(),{headers:{Accept:'application/json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(6000),cache:'no-store'});
   if(!res.ok)throw new ReaderError('Manifest GitHub indisponible. Le catalogue vérifié reste accessible.',503);
   const manifest=await res.json();
   insist(manifest.schema_version===1 && Number.isSafeInteger(manifest.checkpoint) && manifest.checkpoint>0,'Manifest invalide.',502);

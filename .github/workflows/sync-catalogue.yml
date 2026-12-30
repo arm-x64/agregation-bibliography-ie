@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p inputs
-          curl -fsSL https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json -o inputs/catalogue-latest.json
+          curl -fsSL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?run=${GITHUB_RUN_ID}" -o inputs/catalogue-latest.json
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const m=JSON.parse(fs.readFileSync('inputs/catalogue-latest.json','utf8'));
