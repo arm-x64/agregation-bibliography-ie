@@ -9,7 +9,7 @@ export const edition = b => [b.publisher, b.publication_year, b.edition_label].f
 export const nameCase = s => (s || '').replace(/\p{Lu}[\p{Lu}\p{M}]{1,}/gu, w =>
   w.length === 2 && /^(CN|II|IV|VI|IX|XI|IR|EN|DE|ET|CP)$/.test(w) ? w : w[0] + w.slice(1).toLocaleLowerCase('fr'));
 export const credit = b => b.authors ? nameCase(b.authors).split('; ').join(', ') : 'Auteur non renseigné';
-export const step = e => e.personal?0:Number(e.note?.match(/^\[(32[1-5])\b/)?.[1]);
+export const step = e => e.personal?0:Number(e.note?.match(/^\[(\d{3,})\b/)?.[1]);
 export const pair=e=>e.prerequisite_id+'-'+e.book_id;
 export function withLibrary(data,library){
   if(!library)return data;
