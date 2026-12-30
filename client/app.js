@@ -55,7 +55,7 @@ function nav(){
   $('navigation').innerHTML=[['catalogue','book','Catalogue'],['graphe','network','Graphe global'],['parcours','path','Mon parcours'],['bibliotheque','library','Mes livres']].map(([key,symbol,label])=>
     `<a href="#${key}" ${screen===key?'aria-current="page"':''}>${icon(symbol,19)}${label}${key==='parcours'&&plan.targets.length?`<span class="badge">${plan.targets.length}</span>`:''}</a>`).join('');
   const lib=session.library;
-  $('utilities').innerHTML=`<button data-action="version" class="version" title="Catalogue 324 · Graphe 325" aria-label="Catalogue 324 et graphe 325">${icon('database',16)}<span>324 · </span>${icon('network',15)}325</button>
+  $('utilities').innerHTML=`<button data-action="version" class="version" title="Catalogue ${snapshot?.version ?? '…'} · Graphe ${snapshot?.step ?? '…'}" aria-label="Catalogue ${snapshot?.version ?? '…'} et graphe ${snapshot?.step ?? '…'}">${icon('database',16)}<span>${snapshot?.version ?? '…'} · </span>${icon('network',15)}${snapshot?.step ?? '…'}</button>
     ${iconBtn('help','help','Aide', '',20)}
     <button class="user-cta ${lib?'active-user':''}" data-intent="account" title="${lib?'Mon compte':'Connexion ou création de compte'}" aria-label="${lib?'Mon compte':'Se connecter ou créer un compte'}">${lib?`<b>${esc(lib.name[0].toLocaleUpperCase('fr'))}</b>`:icon('user',17)}
     <span>${esc(lib?.name||(session.signed?'Créer mon compte':'Connexion'))}</span></button>`;
@@ -245,7 +245,7 @@ function toggleTarget(id){
 function download(){
   const blob=new Blob([exportPath(plan,m,path())],{type:'text/plain;charset=utf-8'});
   const el=document.createElement('a');
-  el.href=URL.createObjectURL(blob);el.download='parcours-agregation-324.txt';el.click();
+  el.href=URL.createObjectURL(blob);el.download='parcours-agregation-'+snapshot.version+'.txt';el.click();
   setTimeout(()=>URL.revokeObjectURL(el.href),5000);
 }
 async function share(){
@@ -271,7 +271,7 @@ const actions={
   'reset':()=>reset(),'reset-all':()=>reset(true),
   'domains':domainModal,'filters':filterModal,
   'prev':()=>{page--;showPage()},'next':()=>{page++;showPage()},
-  'version':()=>showModal('Catalogue 324 · Graphe 325',about(snapshot)),
+  'version':()=>showModal('Catalogue '+snapshot.version+' · Graphe '+snapshot.step,about(snapshot)),
   'help':()=>showModal('Guide de la bibliothèque',help),
   'close':()=>{if(modal.open)modal.close();else location.hash='catalogue'},'back':()=>history.back(),
   'share':share,
@@ -414,7 +414,7 @@ async function init(){
     document.head.append(stylesheet);
   }
   const [base,graph,account]=await Promise.all([getJson('./catalogue.json'),getJson('./graph.json'),getJson('/api/account').catch(()=>({signed:false,offline:true}))]);
-  if(base.version!==graph.checkpoint||graph.step!==325||base.books.length!==2310||graph.dependencies.length!==24)throw Error('Version de catalogue incompatible');
+  if(base.version!==graph.checkpoint||graph.step!==base.version||base.books.length!==2310||graph.dependencies.length!==base.dependencies.length)throw Error('Version de catalogue incompatible');
   snapshot={...base,...graph};session=account;
   if(session.library)Object.assign(filterLabels,{saved:'Mes favoris',personal:'Mes créations et modifications'});
   m=model(withLibrary(snapshot,session.library));
@@ -566,8 +566,8 @@ async function handleIntent(button){
     try{
       const data=await getJson('/api/publication');
       out.textContent=data.head===snapshot.commit&&data.checkpoint===snapshot.checkpoint?
-        'À jour sur work. Dernière archive complète 324, graphe 325.':
-        'Révision GitHub '+data.head.slice(0,8)+' · Dernière archive complète '+(data.checkpoint||'inconnue')+'. Le site conserve la dernière version validée ici.';
+        'À jour sur work. Catalogue '+snapshot.version+', graphe '+snapshot.step+'.':
+        'Révision GitHub '+data.head.slice(0,8)+' · Dernier checkpoint '+(data.checkpoint||'inconnu')+'. Version déployée '+snapshot.version+'. '+(data.updateAvailable?'Une mise à jour est disponible.':'Le site est à jour.');
     }catch{out.textContent='GitHub est indisponible. Vous pouvez consulter les liens de vérification ci-dessus.'}
     finally{button.disabled=false}
     return;

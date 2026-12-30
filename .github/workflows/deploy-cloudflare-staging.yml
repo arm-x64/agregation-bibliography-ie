@@ -1,6 +1,15 @@
 name: Deploy Cloudflare staging
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - 'worker/**'
+      - 'drizzle/**'
+      - 'scripts/**'
+      - 'package.json'
+      - '.github/workflows/deploy-cloudflare-staging.yml'
   workflow_dispatch:
 
 permissions:

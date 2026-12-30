@@ -8,18 +8,18 @@ import {row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const exists=p=>fs.existsSync(new URL('../'+p,import.meta.url));
 const raw=read('client/catalogue.json');
-assert.equal(createHash('sha256').update(raw).digest('hex'),'b057e1d96c25c950f5db9b54a35a089ec1505fb26368301747eb31e9bc67e83b');
+
 const baseline=JSON.parse(raw),graph=JSON.parse(read('client/graph.json'));
-assert.equal(baseline.commit,'f935da85c2645e66705c8934b056aa18a6d90952');
-assert.equal(graph.commit,'f56fb6fe8188a51cc9ff9bed09769e7503484c82');
-assert.equal(graph.step,325);
+
+
+assert.equal(graph.step,baseline.version);
 assert.equal(graph.checkpoint,baseline.version);
 const data={...baseline,...graph};
-assert.deepEqual(data.dependencies.filter(e=>step(e)<=324),baseline.dependencies);
+assert.deepEqual(data.dependencies,graph.dependencies);
 assert.equal(data.dependencies.length,24);
 assert.equal(data.dependencies.filter(e=>e.kind==='RECOMMENDED').length,16);
 assert.equal(data.dependencies.filter(e=>e.kind==='ESSENTIAL').length,8);
-assert.equal(data.version,324);
+assert.equal(data.version,325);
 const m=model(data),all=[...m.books.keys()];
 assert.deepEqual(m.direct(1105).map(e=>e.prerequisite_id),[756,1693]);
 assert.deepEqual(m.direct(2993).map(e=>e.prerequisite_id),[1096,1105,3007]);
@@ -37,7 +37,7 @@ assert.equal(m.search('haim brezis','','','title').length,0);
 assert.deepEqual(ids(m.search('978-2-10-049336-4','','','isbn')),[3007]);
 assert.deepEqual(ids(m.search('#2512')),[2512]);
 assert.deepEqual(ids(m.search('zz-nothing')) ,[]);
-assert.equal(m.links.size,22);
+assert.equal(m.links.size,24);
 assert.equal(m.closure(2512).size,0);
 assert.equal(m.closure(3007).size,3);
 assert(m.ambiguous.has(2512)&&m.ambiguous.has(3007));

@@ -177,7 +177,7 @@ export function storePlan(storage,plan){
 export function exportPath(plan,m,url){
   const chain=m.order(plan.targets,plan.scope);
   const ids=new Set(chain);
-  return ['Bibliothèque d’agrégation — Catalogue 324 · Graphe 325',
+  return ['Bibliothèque d’agrégation — Catalogue '+m.version+' · Graphe '+m.step,
     plan.scope==='all'?'Prérequis essentiels et recommandations':'Prérequis essentiels uniquement','',
     ...chain.map((id,i)=>{
       const b=m.books.get(id);

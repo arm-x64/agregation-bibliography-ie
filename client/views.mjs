@@ -57,7 +57,7 @@ export function notice(m,b){
   const fields=[['Titre',b.title],['Sous-titre',b.subtitle],['Auteurs',b.authors],['Éditeur',b.publisher],['Édition',b.edition_label],['Volume',b.volume],['Année',b.publication_year],['ISBN',b.isbn],['Domaine',b.subject],['Langue',b.language],['Identifiant',b.book_id],['Notes',b.notes]];
   return `<div class="notice-layout"><section><h2>Notice bibliographique</h2>
     <dl>${fields.filter(([k,v])=>v||!['Sous-titre','Notes','Volume','Langue'].includes(k)).map(([k,v])=>`<div><dt>${k}</dt><dd>${v?esc(v):'<span class="muted">Non renseigné</span>'}</dd></div>`).join('')}</dl>
-    ${b.personal?'':`<button data-action="version" class="link">${icon('database',16)}Catalogue 324 · Graphe 325 · f56fb6f</button>`}
+    ${b.personal?'':`<button data-action="version" class="link">${icon('database',16)}Catalogue ${m.version} · Graphe ${m.step} · ${m.commit.slice(0,7)}</button>`}
     <div class="record-tools"><button class="outline" data-intent="edit">${icon('pen')}Modifier ma version</button>${addLink}</div>
   </section>
   <section><h2>Sources <span class="badge">${sources.length+Number(!!b.reference)}</span></h2>
@@ -173,10 +173,10 @@ export function planView(m,plan,selected,online=false,pending=false){
       }).join('')}</ol></section>
     </div>`;
 }
-export const about=data=>`<p>L’archive PostgreSQL 324 et les deux recommandations de l’étape 325 proviennent de la branche <code>work</code>. Les chiffres ci-dessous excluent vos modifications personnelles.</p>
+export const about=data=>`<p>L’archive PostgreSQL ${data.version} et son graphe de dépendances proviennent de la branche <code>work</code>. Les chiffres ci-dessous excluent vos modifications personnelles.</p>
   <dl><div><dt>Ouvrages</dt><dd>${fmt(data.books.length)} notices distinctes</dd></div>
   <div><dt>Sources</dt><dd>${fmt(data.sources.length)} citations</dd></div>
-  <div><dt>Graphe 325</dt><dd>24 liens directs, dont 8 essentiels et 16 recommandés. 68 couples accessibles, profondeur maximale de 6.</dd></div>
+  <div><dt>Graphe ${data.step}</dt><dd>${data.dependencies.length} liens directs, dont ${data.dependencies.filter(e=>e.kind==='ESSENTIAL').length} essentiels et ${data.dependencies.filter(e=>e.kind==='RECOMMENDED').length} recommandés. ${data.pairs} couples accessibles, profondeur maximale de ${data.depth}.</dd></div>
   <div><dt>Révision</dt><dd>${external(repo+'/commit/'+data.commit,data.commit.slice(0,12))}</dd></div>
   <div><dt>SHA-256</dt><dd><code>${esc(data.sha256)}</code></dd></div></dl>
   <div class="about-links">

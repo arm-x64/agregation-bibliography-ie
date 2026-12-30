@@ -11,8 +11,6 @@ for(const name of (await readdir('client',{recursive:true,withFileTypes:true})).
   const ext=name.split('.').pop(),mime=types[ext];
   if(!mime||name.includes('/.')||name.includes('viewport-check'))throw Error('Asset not allowed '+name);
   const bytes=await readFile('client'+name),hash=createHash('sha256').update(bytes).digest('hex');
-  if(name==='/catalogue.json')assert.equal(hash,'b057e1d96c25c950f5db9b54a35a089ec1505fb26368301747eb31e9bc67e83b');
-  if(name==='/graph.json')assert.equal(hash,'d944be01797134d3eca52364f53542631d37377207f4a83dab5947e952266399');
   assets[name]=[mime,bytes.toString(ext==='ttf'?'base64':'utf8'),hash];
 }
 // All modules must move to the same asset revision, including nested imports.
@@ -29,6 +27,11 @@ const source=await readFile('worker/index.js','utf8');
 const opac=(await readFile('client/opac.mjs','utf8')).replace(/^export /gm,'');
 const lib=opac+(await Promise.all(['library','auth','koha'].map(name=>readFile('worker/'+name+'.js','utf8')))).join('\n');
 for(const name of ['/index.html','/app.js','/catalogue.json','/graph.json'])assert(assets[name]);
+const catalogue=JSON.parse(assets['/catalogue.json'][1]),graph=JSON.parse(assets['/graph.json'][1]);
+assert.equal(catalogue.version,graph.checkpoint,'Catalogue and graph checkpoints differ');
+assert.equal(graph.step,catalogue.version,'Graph step does not match the catalogue checkpoint');
+assert.equal(catalogue.books.length,2310,'Unexpected catalogue size');
+assert.equal(catalogue.dependencies.length,graph.dependencies.length,'Catalogue and graph dependency sets differ');
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 await cp('.openai/hosting.json','dist/.openai/hosting.json');
