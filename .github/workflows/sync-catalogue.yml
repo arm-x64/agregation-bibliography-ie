@@ -89,19 +89,26 @@ jobs:
           npm run validate
           npm test
       - name: Commit changed projections
-        id: projections
         run: |
           git add client/catalogue.json client/graph.json
           git add -f inputs/catalogue-latest.json inputs/catalogue.fingerprints.txt inputs/sql-closure.json
-          if git diff --cached --quiet; then echo "Already current"; exit 0; fi
+          if git diff --cached --quiet; then echo "Projections already committed"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Sync catalogue checkpoint $CHECKPOINT"
           git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Compare live staging with the validated projections
+        id: staging
+        run: node scripts/verify-staging.mjs --plan
+      - name: Reject stale deployment inputs before touching D1
+        if: steps.staging.outputs.deploy == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          git diff --exit-code --stat HEAD FETCH_HEAD -- client worker drizzle scripts package.json .openai inputs .github/workflows
 
       - name: Configure isolated Cloudflare staging Worker and D1
-        if: steps.projections.outputs.changed == 'true'
+        if: steps.staging.outputs.deploy == 'true'
         env:
           CF_D1_DATABASE_ID: ${{ vars.CF_STAGING_D1_DATABASE_ID }}
         run: |
@@ -115,17 +122,17 @@ jobs:
           await writeFile('wrangler.jsonc',JSON.stringify(config,null,2)+'\n');
           JS
       - name: Apply additive D1 migrations
-        if: steps.projections.outputs.changed == 'true'
+        if: steps.staging.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 d1 migrations apply invariant-bibliography-staging --remote
       - name: Deploy synchronized staging Worker
-        if: steps.projections.outputs.changed == 'true'
+        if: steps.staging.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
       - name: Verify live checkpoint and graph
-        if: steps.projections.outputs.changed == 'true'
+        if: steps.staging.outputs.deploy == 'true'
         run: node scripts/verify-staging.mjs

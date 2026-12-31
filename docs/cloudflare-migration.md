@@ -18,10 +18,12 @@ Create the GitHub Actions environment `cloudflare-staging` and configure:
 
 Both workflows use the same GitHub Actions concurrency group `invariant-staging-deploy` through live verification. Pending runs queue without interrupting an active migration.
 
-- **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits and deploys only changed projections. A push with the workflow token does not trigger a second push workflow.
+- **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits only changed projections. Every successful sync checks staging, even when Git has no changes. A push with the workflow token does not trigger a second push workflow.
 - **Deploy Cloudflare staging** runs for source-code changes on `main` or manually. It reruns CI, applies additive Drizzle migrations and deploys the isolated staging Worker.
 
-Only `main` can deploy. A queued code deployment fails before D1 if its inputs have changed on `main`. To retry a failed deployment after a successful sync commit, run **Deploy Cloudflare staging** on `main`.
+Only `main` can deploy. Both workflows reject stale deployment inputs before D1 if `main` has moved to different inputs.
+
+After a successful push and failed deployment, the next sync retries if the deployed revision or either JSON asset differs from the validated build. An exact match skips configuration, migrations and deployment, including after a lost deployment acknowledgement. The probe fails without deploying on HTTP errors, malformed replies, a newer deployed checkpoint or a changed upstream release. Review the failing step or rerun **Sync latest bibliography catalogue** on `main`. The post-deployment check still retries until the live publication and both assets match or the retry limit is reached.
 
 Staging URL: `https://invariant-bibliography-staging.cloudflare-broadside020.workers.dev`. It does not attach a custom domain or change `invariant.fun`.
 
