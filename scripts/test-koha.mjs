@@ -9,7 +9,8 @@ const {version,books}=JSON.parse(readFileSync('client/catalogue.json'));
 const valid=books.filter(b=>normalizeISBN(b.isbn)).length;
 assert.equal(valid,books.filter(b=>b.isbn).length);
 if(version===325)assert.equal(valid,556);
-if(version===326)assert.equal(valid,562);
+if([326,327,328].includes(version))assert.equal(valid,562);
+if(version===329)assert.equal(valid,566);
 for(const b of books){
   const html=imtPanel(b);
   assert(html.includes('data-index="'+(b.isbn?'isbn':'title')+'" aria-pressed="true"'));

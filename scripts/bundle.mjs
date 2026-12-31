@@ -45,6 +45,7 @@ const counts=new Map((await readFile('inputs/catalogue.fingerprints.txt','utf8')
 assert.equal(counts.get('book'),release.books);
 assert.equal(counts.get('book_record'),release.books);
 assert.equal(counts.get('book_source'),catalogue.sources.length);
+assert.equal(counts.get('dependency'),catalogue.dependencies.length,'Dependency count differs from the restored catalogue');
 assert.deepEqual(catalogue.dependencies,graph.dependencies,'Catalogue and graph dependency sets differ');
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});

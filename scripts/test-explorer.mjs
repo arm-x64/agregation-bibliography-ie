@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import {strict as assert} from 'node:assert';
-import {createHash} from 'node:crypto';
 import {model,readPlan,storePlan,exportPath,step,credit,facets,domainOptions,guides,withLibrary} from '../client/model.mjs';
 import {lineName} from '../client/ui.mjs';
 import {layout,curve,globalData} from '../client/graph.mjs';
@@ -8,19 +7,17 @@ import {row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const exists=p=>fs.existsSync(new URL('../'+p,import.meta.url));
 const raw=read('client/catalogue.json');
-
 const baseline=JSON.parse(raw),graph=JSON.parse(read('client/graph.json'));
-
 
 assert.equal(graph.step,baseline.version);
 assert.equal(graph.checkpoint,baseline.version);
+assert.equal(graph.commit,baseline.commit);
 const data={...baseline,...graph};
 assert.deepEqual(baseline.dependencies,graph.dependencies);
 assert(data.dependencies.length>0);
 
-
 assert(Number.isSafeInteger(data.version)&&data.version>=1);
-const m=model(data),all=[...m.books.keys()];
+const m=model(data);
 assert([756,1693].every(id=>m.direct(1105).some(e=>e.prerequisite_id===id)));
 assert([1096,1105,3007].every(id=>m.direct(2993).some(e=>e.prerequisite_id===id)));
 assert(m.closure(2993).has(756)&&!m.closure(2993,'essential').has(756));
@@ -29,10 +26,12 @@ assert(Number.isInteger(Math.max(...m.levels(526).values())));
 const plan={read:[],targets:[3007,1629],scope:'all'};
 const ids=books=>books.map(b=>b.book_id);
 assert(m.subjects.size>0);
-assert(m.domains.get('none').size>=0);
-assert(m.domains.get('numerique').size>=0);
+const unclassified=ids(m.sorted.filter(b=>!b.subject));
+assert.deepEqual(m.domains.get('none'),new Set(unclassified));
+assert.deepEqual(ids(m.search('','',false,'all','title',{facet:'none'})),unclassified);
+assert(m.domains.get('numerique').has(2993));
 assert.deepEqual(ids(m.search('allaire','',true,'author','featured',{facet:'numerique'})),[2993]);
-assert(m.search('haim brezis','','','author').length>0);
+assert(ids(m.search('haim brezis','','','author')).includes(3007));
 assert(!m.search('haim brezis','','','title').some(b=>b.book_id===3007));
 assert.deepEqual(ids(m.search('978-2-10-049336-4','','','isbn')),[3007]);
 assert.deepEqual(ids(m.search('#2512')),[2512]);
@@ -56,11 +55,19 @@ for(const b of m.books.values()){
     assert(!html.includes('undefined'),`invalid record ${id}`);
 }
 console.log('PASS: complete catalogue, field search, groups, record rendering and edition isolation');
-if(data.version===326){
+// Totals describe specific snapshots. Edition and source checks survive later releases.
+if([326,327,328].includes(data.version)){
   assert.equal(m.books.size,2316);
   assert.equal(data.sources.length,3217);
+  assert.equal(m.edges.length,data.version===326?24:32);
 }
-if(data.version>=326 && data.version<=329){
+if(data.version===329){
+  assert.equal(m.books.size,2320);
+  assert.equal(data.sources.length,3221);
+  assert.equal(m.edges.length,32);
+  assert.equal(unclassified.length,1642);
+}
+if(data.version>=326){
   for(const [offset,isbn] of ['9780980232776','9780321982384','9780470458310','9780321977069','9780486676203','9780470054567'].entries()){
     const id=3205+offset;
     assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
@@ -68,19 +75,26 @@ if(data.version>=326 && data.version<=329){
   }
   console.log('PASS: six additions searchable by ISBN with pinned CSV sources');
 }
-if(data.version===329){
-  assert.equal(m.books.size,2320);
-  assert.equal(data.sources.length,3221);
+if(data.version>=327){
+  const paths=m.edges.filter(e=>step(e)===327);
+  assert.equal(paths.length,8);
+  for(const edge of paths)assert(edgeInfo(m,edge).includes('docs/327_study_paths.md'));
+}
+if(data.version===328 || data.version===329){
   assert.equal(m.books.get(3007).subject,'Analyse fonctionnelle');
+  assert(ids(m.search('','Analyse fonctionnelle')).includes(3007));
+  assert(m.domains.get('analyse').has(3007));
+  assert(!m.domains.get('none').has(3007));
+}
+if(data.version>=329){
   for(const [offset,isbn] of ['9781118434413','9781111827069','9780817643935','9780821868898'].entries()){
     const id=3211+offset;
     assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
     assert(notice(m,m.books.get(id)).includes('/blob/'+data.commit+'/data/review/editions-329.csv'));
   }
-  const paths=m.edges.filter(e=>step(e)===327);
-  assert.equal(paths.length,8);
-  for(const edge of paths)assert(edgeInfo(m,edge).includes('docs/327_study_paths.md'));
   console.log('PASS: checkpoint 329 editions, pinned citations and eight study paths from 327');
+}
+if(data.version===329){
   // Independently reviewed subject labels. Generic differential equations remain unclassified.
   const edo=[1105,3207,3208,3212],edp=[1199,1209,1248,1303,2038,2039,3209,3210,3213,3214];
   for(const [facet,expected,queries] of [
@@ -129,17 +143,24 @@ if(exists('inputs/source-files.json')){
   console.log('PASS: '+data.sources.length+' citations and linked CSV paths in pinned work tree');
 }
 const pairs=[];
-for(const [id,b] of m.books){
+let depth=0;
+for(const id of m.books.keys()){
   for(const pre of m.closure(id))pairs.push([id,pre]);
   for(const scope of ['all','essential']){
     const visited=new Set([id]),forward=new Set([id]);
-    for(let i=0;i<6;i++)for(const e of m.edges){
-      if(scope==='essential'&&e.kind!=='ESSENTIAL')continue;
-      if(visited.has(e.book_id))visited.add(e.prerequisite_id);
-      if(forward.has(e.prerequisite_id))forward.add(e.book_id);
-    }
+    // Close both sets independently of edge order and the reported graph depth.
+    let size;
+    do{
+      size=visited.size+forward.size;
+      for(const e of m.edges){
+        if(scope==='essential'&&e.kind!=='ESSENTIAL')continue;
+        if(visited.has(e.book_id))visited.add(e.prerequisite_id);
+        if(forward.has(e.prerequisite_id))forward.add(e.book_id);
+      }
+    }while(visited.size+forward.size>size);
     visited.delete(id);forward.delete(id);
     const pre=m.traverse(id,scope),post=m.traverse(id,scope,true);
+    if(scope==='all')depth=Math.max(depth,...pre.levels.values());
     assert.deepEqual(pre.nodes,visited);assert.deepEqual(post.nodes,forward);
     for(const g of [pre,post]){
       assert.equal(g.indirect.length+g.immediate.size,g.nodes.size);
@@ -153,6 +174,7 @@ for(const [id,b] of m.books){
 }
 assert(!m.closure(2220).has(2231)&&!m.closure(2231).has(2220),'X102 must remain omitted');
 assert.equal(pairs.length,graph.pairs);
+assert.equal(depth,graph.depth);
 if(exists('inputs/sql-closure.json')){
   pairs.sort(([a,b],[c,d])=>a-c||b-d);
   assert.deepEqual(pairs,JSON.parse(read('inputs/sql-closure.json')));
@@ -173,7 +195,15 @@ const progress={...plan,read:[1693]};
 assert.equal(storePlan(storage,progress),true);assert.deepEqual(readPlan(storage,m),progress);
 assert(planView(m,progress,3007).includes('1 sur '+m.order(plan.targets).length));
 const txt=exportPath(progress,m,'https://example.test/');
-assert(txt.includes('1. [x]'));assert.equal(txt.match(/#livre\//g).length,m.order(plan.targets).length);
+const entries=txt.split(/\n\n(?=\d+\. \[)/).slice(1);
+const order=m.order(plan.targets);
+assert(order.includes(1693));
+assert.equal(entries.length,order.length);
+assert.equal(txt.match(/#livre\//g).length,order.length);
+for(const [i,id] of order.entries()){
+  assert(entries[i].startsWith(`${i+1}. [${progress.read.includes(id)?'x':' '}] `));
+  assert(entries[i].split('\n').includes('    https://example.test/#livre/'+id));
+}
 saved.set('agreg324-targets','[526,526,-1]');assert.deepEqual(readPlan(storage,m).targets,[526]);
 saved.set('agreg324-targets','broken');assert.deepEqual(readPlan(storage,m).targets,[]);
 console.log('PASS: both directions and scopes, multi-goal ordering, local progress and export');
@@ -198,6 +228,21 @@ function points(path){
   }
   return result;
 }
+// Exercise the same private edit before and after an upstream subject enrichment.
+for(const subject of [null,'Analyse fonctionnelle']){
+  const book={book_id:3007,title:'Analyse fonctionnelle',subject};
+  const source={books:[book],dependencies:[],sources:[]};
+  const edit={books:[{...book,subject:'Sujet individuel'}],edges:[]};
+  const edited=model(withLibrary(source,edit));
+  assert.equal(book.subject,subject);
+  assert.equal(edited.books.get(3007).original.subject,subject);
+  assert.deepEqual(ids(edited.search('','Sujet individuel')),[3007]);
+  assert(!edited.domains.get('none').has(3007));
+  assert(!edited.domains.get('analyse').has(3007));
+  const restored=model(withLibrary(source,{books:[],edges:[]}));
+  assert.deepEqual(ids(restored.search('',subject??'__none__')),[3007]);
+  assert(restored.domains.get(subject?'analyse':'none').has(3007));
+}
 const graphs=[];
 const officialSubject=m.books.get(3007).subject;
 assert.notEqual(officialSubject,'Sujet individuel');
@@ -210,11 +255,13 @@ assert.equal(m.books.get(3007).subject,officialSubject);
 assert(!m.books.has(1000001));
 assert.equal(personal.books.get(3007).subject,'Sujet individuel');
 assert.equal(personal.books.get(3007).original.subject,officialSubject);
+assert(!personal.domains.get('none').has(3007));
+assert(!personal.domains.get('analyse').has(3007));
 assert.equal(personal.search('Sujet individuel','','','subject').length,2);
 assert.equal(personal.search('','','','all','title',{saved:new Set([1000001])}).length,1);
 assert.equal(personal.search('','','','all','title',{personal:true}).length,2);
-assert.equal(personal.order([1000001]).length,6);
-assert.equal(personal.order([1000001],'essential').length,1);
+assert.deepEqual(personal.order([1000001]),[...m.order([privateLink.prerequisite_id]),1000001]);
+assert.deepEqual(personal.order([1000001],'essential'),[1000001]);
 assert(!m.closure(1105,'essential').has(756));
 assert(personal.closure(1105,'essential').has(756));
 assert.equal(step(personal.direct(1000001)[0]),0);

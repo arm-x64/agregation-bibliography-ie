@@ -23,7 +23,7 @@ assert(pairs>=0);assert(depth>=0);assert.equal(m.search('','',true).length,linke
 assert(m.search('Brezis').some(b=>b.book_id===3007));
 assert(m.search('optimisation numerique').some(b=>b.book_id===526));
 assert(m.search('9782100493364').some(b=>b.book_id===3007));
-assert(m.search('','__none__').every(b=>!b.subject));
+assert.deepEqual(m.search('','__none__'),m.sorted.filter(b=>!b.subject));
 for(const subject of new Set(data.books.map(b=>b.subject).filter(Boolean)))assert.deepEqual(m.search('',subject).map(b=>b.book_id).sort(),data.books.filter(b=>b.subject===subject).map(b=>b.book_id).sort());
 assert.equal(m.search('zzzznotabook').length,0);
 for(const e of m.edges){assert(m.books.has(e.book_id));assert(m.books.has(e.prerequisite_id));}
