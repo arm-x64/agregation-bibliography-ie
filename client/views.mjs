@@ -66,7 +66,7 @@ export function notice(m,b){
     ${sources.length?sources.map(s=>{
       const repaired=['animathor.fr__','megamathsblog.blogspot.com__','perso.ens-rennes.fr__','sites.google.com__site__','sites.google.com__view__','www.agregorio.net__'].some(prefix=>s.source_filename.startsWith(prefix));
       const key=encodeURIComponent(s.source_filename);
-      const directory=s.source_filename==='ouvrages-candidats-325.csv'?'review':'csv';
+      const directory=['ouvrages-candidats-325.csv','editions-329.csv'].includes(s.source_filename)?'review':'csv';
       return `<div class="citation">${external(repo+'/blob/'+m.commit+'/data/'+directory+'/'+key,s.source_filename.split('__')[0])}
         <p>${esc(s.source_filename)}</p><span>Ligne source ${esc(s.row??'inconnue')}</span>
         ${repaired?' · '+external(root+'data/csv_repaired/'+key,'CSV réparé'):''}</div>`;
@@ -182,7 +182,7 @@ export const about=data=>`<p>L’archive PostgreSQL ${data.version} et son graph
   <div><dt>SHA-256</dt><dd><code>${esc(data.sha256)}</code></dd></div></dl>
   <div class="about-links">
   ${external(repo+'/blob/'+data.commit+'/logs/metadata/'+data.version+'_execution.md','Journal de vérification')}
-  ${external(root+'logs/metadata/325_execution.md','Validation du graphe 325')}
+  ${external(repo+'/blob/'+data.commit+'/logs/metadata/327_execution.md','Validation du graphe 327')}
   ${external(root+'docs/database_design.md','Schéma de la base')}
   ${external(root+'data/drawio/mathematics-roadmap.drawio','Carte des mathématiques')}
   ${external(repo+'/tree/'+data.commit,'Dépôt du catalogue')}
@@ -190,7 +190,7 @@ export const about=data=>`<p>L’archive PostgreSQL ${data.version} et son graph
   <button class="outline" data-intent="verify">${icon('refresh')}Vérifier sur GitHub</button><p id="release-check" aria-live="polite"></p>`;
 export const help=`<h3>Retrouver un ouvrage</h3>
   <p>Recherchez des mots du titre, un nom, un domaine, un ISBN ou un numéro de notice précédé de #. La touche / active la recherche. Les accents et la casse sont facultatifs.</p>
-  <p>Les filtres regroupent les libellés de domaine en français et en anglais. Le champ est absent pour 1 655 notices. Le filtre « Non renseigné » les réunit. Les 22 éditions liées apparaissent en tête par défaut.</p>
+  <p>Les filtres regroupent les libellés de domaine en français et en anglais. Le filtre « Non renseigné » réunit les notices sans domaine. Les éditions liées apparaissent en tête par défaut.</p>
   <h3>Explorer les prérequis</h3>
   <p>Chaque flèche va du livre à étudier en premier vers le suivant. Sélectionnez une couverture pour ouvrir l’ouvrage ou un lien pour en lire la justification. La liste donne accès aux mêmes informations.</p>
   <p>Un lien essentiel porte sur les connaissances nécessaires aux chapitres indiqués. Des acquis équivalents conviennent. Un lien recommandé propose une révision facultative. Chaque lien indirect conserve le détail de ses étapes.</p>

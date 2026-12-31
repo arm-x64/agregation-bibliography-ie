@@ -59,12 +59,28 @@ console.log('PASS: complete catalogue, field search, groups, record rendering an
 if(data.version===326){
   assert.equal(m.books.size,2316);
   assert.equal(data.sources.length,3217);
+}
+if(data.version>=326 && data.version<=329){
   for(const [offset,isbn] of ['9780980232776','9780321982384','9780470458310','9780321977069','9780486676203','9780470054567'].entries()){
     const id=3205+offset;
     assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
     assert(notice(m,m.books.get(id)).includes('/blob/'+data.commit+'/data/review/ouvrages-candidats-325.csv'));
   }
   console.log('PASS: six additions searchable by ISBN with pinned CSV sources');
+}
+if(data.version===329){
+  assert.equal(m.books.size,2320);
+  assert.equal(data.sources.length,3221);
+  assert.equal(m.books.get(3007).subject,'Analyse fonctionnelle');
+  for(const [offset,isbn] of ['9781118434413','9781111827069','9780817643935','9780821868898'].entries()){
+    const id=3211+offset;
+    assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
+    assert(notice(m,m.books.get(id)).includes('/blob/'+data.commit+'/data/review/editions-329.csv'));
+  }
+  const paths=m.edges.filter(e=>step(e)===327);
+  assert.equal(paths.length,8);
+  for(const edge of paths)assert(edgeInfo(m,edge).includes('docs/327_study_paths.md'));
+  console.log('PASS: checkpoint 329 editions, pinned citations and eight study paths from 327');
 }
 if(exists('inputs/source-files.json')){
   const filenames=new Set(JSON.parse(read('inputs/source-files.json')));

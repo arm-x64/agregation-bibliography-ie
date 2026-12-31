@@ -7,14 +7,13 @@ The explorer reads that project without changing it.
 ## Provenance and reading order
 
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
-  Checkpoint 326 contains 2,316 records and 3,217 source links. Its six new print editions cite
-  `data/review/ouvrages-candidats-325.csv`. The remaining four candidates are outside the catalogue.
+  Checkpoint 329 contains 2,320 records and 3,221 source links. The six editions added in step 326 cite
+  `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
 - `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
   Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
 - `client/graph.json` and `client/catalogue.json` come from the same verified restore.
-  Step 325 adds the Lang → Demailly and Demailly → Allaire recommendations. It covers the
-  same 22 editions as the prior graph. The combined graph contains 8 essential and
-  16 recommended direct links, 68 reachable pairs and a maximum depth of 6.
+  Step 327 connects the six editions from step 326 to the study paths. The combined graph covers
+  28 editions with 14 essential and 18 recommended direct links, 80 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
 - Arrows point from prerequisite_id to book_id. A topological traversal includes each
