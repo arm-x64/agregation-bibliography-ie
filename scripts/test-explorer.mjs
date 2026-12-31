@@ -144,14 +144,17 @@ function points(path){
   return result;
 }
 const graphs=[];
+const officialSubject=m.books.get(3007).subject;
+assert.notEqual(officialSubject,'Sujet individuel');
 const privateBook={...m.books.get(3),book_id:1000001,title:'Cours privé <b>',subject:'Sujet individuel'};
 const privateLink={book_id:1000001,prerequisite_id:1105,kind:'RECOMMENDED',note:'[325] Note privée <b>'};
 const overlay={books:[privateBook,{...m.books.get(3007),subject:'Sujet individuel'}],
   edges:[privateLink,{book_id:1105,prerequisite_id:756,kind:'ESSENTIAL',note:'[325] Essai'}]};
 const personal=model(withLibrary(data,overlay));
-assert.equal(m.books.get(3007).subject,null);
+assert.equal(m.books.get(3007).subject,officialSubject);
 assert(!m.books.has(1000001));
-assert.equal(personal.books.get(3007).original.subject,null);
+assert.equal(personal.books.get(3007).subject,'Sujet individuel');
+assert.equal(personal.books.get(3007).original.subject,officialSubject);
 assert.equal(personal.search('Sujet individuel','','','subject').length,2);
 assert.equal(personal.search('','','','all','title',{saved:new Set([1000001])}).length,1);
 assert.equal(personal.search('','','','all','title',{personal:true}).length,2);
