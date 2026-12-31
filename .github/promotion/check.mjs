@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {appendFileSync, readFileSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import worker from '../../dist/server/index.js';
+import {verifyStaging} from '../../scripts/verify-staging.mjs';
+
+export const domains = ['invariant.fun', 'www.invariant.fun'];
+export const staging = 'invariant-bibliography-staging';
+const release = JSON.parse(readFileSync('inputs/catalogue-latest.json'));
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const catalogue = digest(readFileSync('client/catalogue.json'));
+const graph = digest(readFileSync('client/graph.json'));
+const index = await (await worker.fetch(new Request('https://localhost/'), {})).text();
+
+async function get(request, url) {
+  const res = await request(url, {redirect:'error', cache:'no-store', signal:AbortSignal.timeout(15000)});
+  assert.equal(res.status, 200, url+' returned '+res.status);
+  return new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(await res.arrayBuffer());
+}
+
+async function inspect(host, request) {
+  const read = path => get(request, 'https://'+host+path);
+  const [info, books, edges] = await Promise.all(
+    ['/api/publication','/catalogue.json','/graph.json'].map(read));
+  const p = JSON.parse(info), b = JSON.parse(books), g = JSON.parse(edges);
+  // publication.checkpoint describes upstream, even on an older Worker.
+  for (const [key,value] of Object.entries(release)) assert.equal(p[key], value, host+' upstream '+key);
+  const v = p.deployedCheckpoint;
+  assert(Number.isSafeInteger(v) && v > 0 && v <= release.checkpoint, host+' invalid or newer deployment');
+  assert.equal(p.updateAvailable, v < release.checkpoint);
+  for (const actual of [p.deployedStep,b.version,g.checkpoint,g.step]) assert.equal(actual, v, host+' version skew');
+  assert.match(p.deployedCommit, /^[a-f0-9]{40}$/);
+  assert.equal(b.commit, p.deployedCommit);
+  assert.equal(g.commit, p.deployedCommit);
+  assert.match(b.sha256, /^[a-f0-9]{64}$/);
+  assert(Array.isArray(b.books) && b.books.length && Array.isArray(b.sources) && Array.isArray(b.dependencies));
+  assert.deepEqual(b.dependencies, g.dependencies);
+  const hashes = [digest(books), digest(edges)];
+  if (v === release.checkpoint) {
+    assert.deepEqual(hashes, [catalogue, graph], host+' content changed at the same checkpoint');
+    assert(await read('/') === index, host+' client revision mismatch');
+  }
+  if (request === fetch) console.log(host, v, ...hashes);
+  return {checkpoint:v, hashes};
+}
+
+export async function plan(expected, request=fetch) {
+  assert.equal(expected, String(release.checkpoint), 'Wrong checkpoint requested');
+  // The Workers may cache the upstream response for a minute.
+  const source = 'https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json';
+  assert.deepEqual(JSON.parse(await get(request, source+'?refresh='+Date.now())), release, 'Upstream changed');
+  await verifyStaging(request);
+  const homepage = await get(request, 'https://'+staging+'.cloudflare-broadside020.workers.dev/');
+  assert(homepage === index, 'Staging client revision mismatch');
+  const [apex, www] = await Promise.all(domains.map(host => inspect(host, request)));
+  assert.deepEqual(apex, www, 'Production domains disagree');
+  return apex.checkpoint < release.checkpoint;
+}
+
+export function requireMain() {
+  const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
+  assert.equal(process.env.GITHUB_REF, 'refs/heads/main');
+  assert.equal(git('rev-parse','HEAD'), process.env.GITHUB_SHA);
+  const remote = git('ls-remote','--exit-code','origin','refs/heads/main').split(/\s/)[0];
+  assert.equal(remote, process.env.GITHUB_SHA, 'main advanced since dispatch');
+}
+
+if (import.meta.main) {
+  const mode = process.argv[2];
+  assert(['--plan','--verify'].includes(mode));
+  for (let attempt=1;;attempt++) {
+    try {
+      const deploy = await plan(process.env.EXPECTED_CHECKPOINT);
+      if (mode === '--plan') {
+        requireMain();
+        appendFileSync(process.env.GITHUB_OUTPUT, 'deploy='+deploy+'\n');
+      } else assert(!deploy, 'Waiting for production');
+      console.log(deploy ? 'Production behind staging' : 'Both domains already match staging');
+      break;
+    } catch (error) {
+      if (mode !== '--verify' || attempt === 6) throw error;
+      console.warn(error.message);
+      await delay(5000);
+    }
+  }
+}

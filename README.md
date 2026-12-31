@@ -7,13 +7,13 @@ The explorer reads that project without changing it.
 ## Provenance and reading order
 
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
-  Checkpoint 329 contains 2,320 records and 3,221 source links. The six editions added in step 326 cite
+  Checkpoint 330 contains 2,320 records and 3,221 source links. The six editions added in step 326 cite
   `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
 - `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
   Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
 - `client/graph.json` and `client/catalogue.json` come from the same verified restore.
-  Step 327 connects the six editions from step 326 to the study paths. The combined graph covers
-  28 editions with 14 essential and 18 recommended direct links, 80 reachable pairs and a maximum depth of 6.
+  Step 330 connects the four editions from step 329. The graph covers 32 editions with
+  38 direct links (19 essential and 19 recommended), 90 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
 - Arrows point from prerequisite_id to book_id. A topological traversal includes each
@@ -23,6 +23,42 @@ The explorer reads that project without changing it.
   the public GitHub manifest on demand. The sync job verifies the archive, restores it on
   PostgreSQL 17 and compares the fingerprints before publishing the tested projections.
 - The jacket artwork is illustrative. DM Sans and Lora are bundled with OFL licenses.
+
+## Promote a staged catalogue
+
+Run [Promote catalogue to production](.github/workflows/promote-catalogue.yml) manually
+on `main` with the exact checkpoint in the committed manifest. For example, after staging 330,
+
+```sh
+gh workflow run promote-catalogue.yml --ref main -f checkpoint=330
+```
+
+The scheduler only updates staging. Promotion shares the staging queue and reuses the
+[sync validation action](.github/actions/validate-catalogue/action.yml). It checks the
+archive SHA-256, regenerates the catalogue, graph, fingerprints and SQL closure on
+PostgreSQL 17, runs the tests and requires a clean diff. It never pushes projections.
+Run `node .github/promotion/test.mjs` after the build for the offline promotion tests.
+
+The workflow checks the upstream manifest, live staging and both **invariant.fun** and
+**www.invariant.fun**. It compares deployed versions separately from the upstream version
+reported by `/api/publication`. Matching production data and client revision skip all
+Cloudflare writes. Only two identical, older production projections can advance.
+A newer version, conflicting data at the same checkpoint, failed probe or stale dispatch
+blocks promotion. Resolve the discrepancy and start a fresh run on current `main`.
+
+Configure the `cloudflare-production` GitHub environment for `main` with the
+`CLOUDFLARE_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret. The token must
+read Worker domains and active versions for both services and publish production
+Worker versions and deployments. The workflow never calls D1 or changes DNS.
+It discovers the existing Worker behind both custom domains, requires one active
+version per service and a single distinct `DB` D1 binding on each. It copies the
+active production database ID into the candidate and checks it before and after the
+traffic switch. It does not use the preview configuration in `wrangler.jsonc`.
+Apply any required schema changes separately before promoting a new Worker.
+
+After deployment both domains must serve the expected catalogue and graph byte for byte
+and the built home page. Verification retries six times in total. If the check fails,
+inspect the live versions and rerun after propagation. There is no automatic rollback.
 
 ## Accounts
 
@@ -89,6 +125,7 @@ Use Node.js 24 and Bash. No external runtime packages are required.
 bash scripts/build.sh
 node scripts/validate-artifact.mjs
 npm test
+node .github/promotion/test.mjs
 ```
 
 The standalone Worker bundles only the public resources in `client/`, the server code in

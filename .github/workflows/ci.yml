@@ -23,7 +23,9 @@ jobs:
       - name: Validate Worker bundle
         run: npm run validate
       - name: Regression tests
-        run: npm test
+        run: |
+          npm test
+          node .github/promotion/test.mjs
       - name: Syntax checks
         run: |
           node --check worker/index.js

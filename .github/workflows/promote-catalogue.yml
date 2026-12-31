@@ -1,0 +1,47 @@
+name: Promote catalogue to production
+run-name: Promote catalogue ${{ inputs.checkpoint }} to invariant.fun
+on:
+  workflow_dispatch:
+    inputs:
+      checkpoint:
+        description: Checkpoint already validated on staging
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: invariant-staging-deploy
+  cancel-in-progress: false
+  queue: max
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: cloudflare-production
+    env:
+      EXPECTED_CHECKPOINT: ${{ inputs.checkpoint }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Require the exact checkpoint from this dispatch
+        run: test "$EXPECTED_CHECKPOINT" = "$(node -p "require('./inputs/catalogue-latest.json').checkpoint")"
+      - uses: ./.github/actions/validate-catalogue
+      - name: Reject regenerated files that differ from the dispatched commit
+        run: git diff --exit-code --stat HEAD
+      - name: Verify staging and compare both production domains
+        id: plan
+        run: node .github/promotion/check.mjs --plan
+      - name: Promote the verified Worker with its existing production DB
+        if: steps.plan.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/promotion/deploy.mjs
+      - name: Verify both domains after propagation
+        if: steps.plan.outputs.deploy == 'true'
+        run: node .github/promotion/check.mjs --verify

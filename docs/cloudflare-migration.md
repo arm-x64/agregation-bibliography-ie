@@ -1,5 +1,9 @@
 # Cloudflare migration: staging first
 
+For current catalogue releases on the existing production domains, see
+[manual promotion](../README.md#promote-a-staged-catalogue). The cutover notes
+below record the initial migration plan.
+
 ## Scope and safety
 
 This branch prepares an isolated Cloudflare Workers + D1 staging deployment.
@@ -16,7 +20,7 @@ Create the GitHub Actions environment `cloudflare-staging` and configure:
 - Variable `CLOUDFLARE_ACCOUNT_ID`: target account ID.
 - Variable `CF_STAGING_D1_DATABASE_ID`: ID of a newly created, empty staging D1 database.
 
-Both workflows use the same GitHub Actions concurrency group `invariant-staging-deploy` through live verification. Pending runs queue without interrupting an active migration.
+The two staging workflows and manual production promotion use the same GitHub Actions concurrency group `invariant-staging-deploy` through live verification. Pending runs queue without interrupting an active migration.
 
 - **Sync latest bibliography catalogue** runs every 15 minutes on the default branch and can be run manually. It reads `catalogue-latest.json`, checks the archive SHA-256, restores the PostgreSQL 17 dump in an isolated container, compares all table fingerprints, regenerates `client/catalogue.json`, `client/graph.json` and the SQL closure fixture, then runs the full regression suite. It commits only changed projections. Every successful sync checks staging, even when Git has no changes. A push with the workflow token does not trigger a second push workflow.
 - **Deploy Cloudflare staging** runs for source-code changes on `main` or manually. It reruns CI, applies additive Drizzle migrations and deploys the isolated staging Worker.
