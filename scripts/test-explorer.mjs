@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {strict as assert} from 'node:assert';
 import {createHash} from 'node:crypto';
-import {model,readPlan,storePlan,exportPath,step,credit,facets,guides,withLibrary} from '../client/model.mjs';
+import {model,readPlan,storePlan,exportPath,step,credit,facets,domainOptions,guides,withLibrary} from '../client/model.mjs';
 import {lineName} from '../client/ui.mjs';
 import {layout,curve,globalData} from '../client/graph.mjs';
 import {row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/views.mjs';
@@ -81,6 +81,45 @@ if(data.version===329){
   assert.equal(paths.length,8);
   for(const edge of paths)assert(edgeInfo(m,edge).includes('docs/327_study_paths.md'));
   console.log('PASS: checkpoint 329 editions, pinned citations and eight study paths from 327');
+  // Independently reviewed subject labels. Generic differential equations remain unclassified.
+  const edo=[1105,3207,3208,3212],edp=[1199,1209,1248,1303,2038,2039,3209,3210,3213,3214];
+  for(const [facet,expected,queries] of [
+    ['edo',edo,['EDO','ode','ODEs','équation différentielle ordinaire','equations differentielles ordinaires','Ordinary differential equations']],
+    ['edp',edp,['EDP','PDE','PDEs','équation aux dérivées partielles','Équations aux dérivées partielles','partial differential equations']]
+  ]){
+    const matches=m.search('','',false,'all','title',{facet});
+    assert.deepEqual(ids(matches).sort((a,b)=>a-b),expected);
+    for(const q of queries){
+      assert.deepEqual(m.search(q,'',false,'subject'),matches,q);
+      assert.deepEqual(domainOptions(m.subjects,q).broad.map(([key])=>key),[facet]);
+    }
+  }
+  const covered=new Set(facets.flatMap(([key])=>[...m.domains.get(key)]));
+  assert.equal(covered.size,539);
+  assert.deepEqual([...m.links].filter(id=>!covered.has(id)),[3097]);
+  assert(m.domains.get('algebre').has(3211));
+  assert.deepEqual(ids(m.search('ODE')).sort((a,b)=>a-b),edo);
+  assert.deepEqual(ids(m.search('EDO')).sort((a,b)=>a-b),edo);
+  assert.deepEqual(ids(m.search('PDE')).sort((a,b)=>a-b),edp);
+  assert.deepEqual(ids(m.search('EDP')).sort((a,b)=>a-b),[60,...edp]);
+  assert.deepEqual(ids(m.search('ODE Zill')),[3212]);
+  assert.deepEqual(ids(m.search('PDE','',true)).sort(),[3209,3210]);
+  assert.deepEqual(ids(m.search('PDE','Équations aux dérivées partielles')).sort(),[3209,3210,3213,3214]);
+  assert.deepEqual(ids(m.search('EDP','',false,'title')).sort((a,b)=>a-b),[60,1199]);
+  assert.deepEqual(ids(m.search('EDP','__none__')),[60]);
+  assert.deepEqual(data.books,JSON.parse(raw).books);
+  console.log('PASS: 329 bilingual filters, acronyms, exact labels, linked and title-only matches');
+}
+{
+  const subjects=['Ordinary differential equation','EDO ; PDEs','ÉQUATION AUX DÉRIVÉES PARTIELLES',
+    'odeS','edp','Partial differential equation','Differential equations','Équations différentielles',
+    'Géométrie différentielle','Méthodes et codes','modelling','pseudoEDP','PDEtools',null];
+  const sample=model({books:subjects.map((subject,i)=>({book_id:i+1,title:'ODE',subject})),sources:[],dependencies:[]});
+  assert.deepEqual([...sample.domains.get('edo')],[1,2,4]);
+  assert.deepEqual([...sample.domains.get('edp')],[2,3,5,6]);
+  assert.deepEqual(domainOptions(sample.subjects,'ODE').exact,[['odeS',1]]);
+  assert.deepEqual(ids(sample.search('ODE','',false,'subject')),[1,2,4]);
+  assert.deepEqual(ids(sample.search('PDEs','',false,'subject')),[2,3,5,6]);
 }
 if(exists('inputs/source-files.json')){
   const filenames=new Set(JSON.parse(read('inputs/source-files.json')));

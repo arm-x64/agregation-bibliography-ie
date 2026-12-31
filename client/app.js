@@ -1,4 +1,4 @@
-import {model,title,mainTitle,norm,facets,readPlan,storePlan,exportPath,withLibrary,pair} from './model.mjs';
+import {model,title,mainTitle,domainOptions,facets,readPlan,storePlan,exportPath,withLibrary,pair} from './model.mjs';
 import {accountPanel,accessForm,bookForm,edgeForm,confirmPanel,shelfView,picker,suggestions} from './library.mjs';
 import {esc,fmt,plural,icon,iconBtn,paint,drawWave} from './ui.mjs';
 import {imtPanel,bindIMT} from './imt.mjs';
@@ -115,13 +115,11 @@ function domainModal(){
   domainChoices();$('domain-query').focus();
 }
 function domainChoices(){
-  const q=norm($('domain-query').value);
+  const {broad,exact:subjects}=domainOptions(m.subjects,$('domain-query').value);
   const choice=(value,label,n,raw=false)=>{
     const on=raw?filters.domain===value:!filters.domain&&filters.facet===value;
     return `<button class="choice" data-${raw?'exact':'facet'}="${esc(value)}" aria-pressed="${on}"><span>${esc(label)}</span><small>${fmt(n)}</small>${sym(on)}</button>`;
   };
-  const broad=[['','Tous les domaines'],...facets,['none','Non renseigné']].filter(([,label])=>norm(label).includes(q));
-  const subjects=[...m.subjects.entries()].filter(([name])=>norm(name).includes(q)).sort((a,b)=>a[0].localeCompare(b[0],'fr'));
   $('domains-list').innerHTML=(broad.length?'<h3>Domaines regroupés</h3>'+broad.map(([key,label])=>choice(key,label,key?m.domains.get(key).size:m.books.size)).join(''):'')+
     (subjects.length?'<h3>Libellés du catalogue</h3>'+subjects.map(([name,total])=>choice(name,name,total,true)).join(''):'')+
     (!subjects.length&&!broad.length?'<p class="muted">Aucun domaine trouvé.</p>':'');

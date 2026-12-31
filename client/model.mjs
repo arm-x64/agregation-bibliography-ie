@@ -30,6 +30,12 @@ export const guides = {
 // Broad filters match terms explicitly present in subject, in French or English.
 export const facets = [
   ['analyse','Analyse',/\b(analyse|analysis)\b/],
+  ['edo','Équations différentielles ordinaires (EDO)',
+    /\b(edos?|odes?|equations? differentielles? ordinaires?|ordinary differential equations?)\b/,
+    'ordinary differential equations ODE'],
+  ['edp','Équations aux dérivées partielles (EDP)',
+    /\b(edps?|pdes?|equations? aux derivees partielles|partial differential equations?)\b/,
+    'partial differential equations PDE'],
   ['algebre','Algèbre',/\b(algebre|algebra|group theory|theorie des groupes|galois theory|lie groups)\b/],
   ['geometrie','Géométrie',/\b(geometrie|geometry)\b/],
   ['topologie','Topologie',/\b(topologie|topology)\b/],
@@ -42,6 +48,21 @@ export const facets = [
   ['integration','Mesure et intégration',/\b(integration|measure theory|mesure|integral calculus)\b/],
   ['combinatoire','Combinatoire',/\b(combinatoire|combinatorics)\b/]
 ];
+const facetTerms=([,label,,aliases=''])=>norm(label+' '+aliases);
+// Only these short queries need word boundaries (codes, méthodes, modèles…).
+function termMatcher(term){
+  const acronym=term.match(/^(edo|edp|ode|pde)s?$/);
+  if(!acronym)return value=>value.includes(term);
+  const word=new RegExp('\\b'+acronym[1]+'s?\\b');
+  return value=>word.test(value);
+}
+export function domainOptions(subjects,query){
+  const q=norm(query),matches=termMatcher(q);
+  const broad=[['','Tous les domaines'],...facets,['none','Non renseigné']]
+    .filter(f=>matches(facetTerms(f)) || (f[3] && f[2].test(q)));
+  const exact=[...subjects].filter(([name])=>matches(norm(name))).sort((a,b)=>a[0].localeCompare(b[0],'fr'));
+  return {broad,exact};
+}
 const firstBooks = [3007,1629,1487,1349,1695,2993,453,756,526,1693,3097,2220,2231,1105,1030,1078,1096,529,2037,2412,1064,3089];
 export function model(data) {
   const books=new Map(data.books.map(b=>[b.book_id,b]));
@@ -72,7 +93,7 @@ export function model(data) {
     for(const [key] of matched)domains.get(key).add(id);
     const entry={
       title:norm([b.title,b.volume,b.subtitle].filter(Boolean).join(' ')),
-      author:norm(b.authors),subject:norm([raw,...matched.map(f=>f[1])].join(' ')),
+      author:norm(b.authors),subject:[raw,...matched.map(facetTerms)].join(' '),
       isbn:norm(b.isbn).replaceAll(' ','')
     };
     entry.all=[entry.title, entry.author,entry.subject,entry.isbn].join(' ');
@@ -116,7 +137,7 @@ export function model(data) {
     return result;
   }
   function search(q='',domain='',linked=false,field='all',sort='title',options={}){
-    const text=norm(q),words=text.split(' ').filter(Boolean);
+    const text=norm(q),words=text.split(' ').filter(Boolean).map(termMatcher);
     const idOnly=q.trim().match(/^#(\d+)$/);
     const identifier=/^[\d Xx-]+$/.test(q.trim())?text.replaceAll(' ',''):'';
     const source=sort==='featured'?preferred:sorted;
@@ -132,7 +153,7 @@ export function model(data) {
       if(options.year && b.publication_year==null)return false;
       if(idOnly)return id===Number(idOnly[1]);
       if(identifier && (field==='all'||field==='isbn') && (idx.isbn===identifier||String(id)===identifier))return true;
-      return words.every(w=>idx[field].includes(w));
+      return words.every(matches=>matches(idx[field]));
     });
     if(sort==='recent')matches.sort((a,b)=>(b.publication_year||0)-(a.publication_year||0));
     if(sort==='author')matches.sort((a,b)=>compare(a.authors||'\uffff',b.authors||'\uffff'));
