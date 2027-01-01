@@ -20,16 +20,6 @@ async function get(request, url) {
   return new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(await res.arrayBuffer());
 }
 
-// The original 330 Worker still reports the frozen work manifest. Permit only
-// that exact production snapshot as a predecessor of a strictly newer release.
-// Remove this path after the first promotion from main on both domains.
-export function legacy330(target, hashes) {
-  return target > 330 &&
-    hashes.publication === 'e4a6cb9995c19c35a3cb7638ecd8b41825332344da7d934f7939e4dcb808a173' &&
-    hashes.catalogue === 'b7cecb2f4f8b013544e95714b42582f242a60de01891793004d4a25943947d09' &&
-    hashes.graph === 'bfdcffe9b2d1319375d3d1aa08356de3e21beebd52e8c9495a245e6d1a27b3ec' &&
-    hashes.home === '4d769b44a71337f895eb5afc151e326525587c2b3ae6bb1a60a6dfc885cd43b2';
-}
 
 async function inspect(host, request) {
   const read = path => get(request, 'https://'+host+path);
@@ -39,12 +29,6 @@ async function inspect(host, request) {
   const v = p.deployedCheckpoint;
   assert(Number.isSafeInteger(v) && v > 0 && v <= release.checkpoint, host+' invalid or newer deployment');
   const hashes = [digest(books), digest(edges)];
-  if (p.publicationBranch === undefined) {
-    assert(legacy330(release.checkpoint, {
-      publication:digest(info), catalogue:hashes[0], graph:hashes[1], home:digest(await read('/'))
-    }), host+' unrecognized legacy deployment');
-    return {checkpoint:v, hashes, legacy:true};
-  }
   assert.equal(p.publicationBranch, 'main');
   // publication.checkpoint describes upstream, even on an older Worker.
   for (const [key,value] of Object.entries(release)) assert.equal(p[key], value, host+' upstream '+key);

@@ -7,7 +7,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 async function cloudflare(path, body) {
   const {CLOUDFLARE_API_TOKEN:token, CLOUDFLARE_ACCOUNT_ID:account} = process.env;
   assert.match(account, /^[a-f0-9]{32}$/);
-  assert(token, 'Missing production token');
+  assert(token, 'Missing Cloudflare token');
   const headers = {Authorization:'Bearer '+token};
   if (typeof body === 'string') headers['Content-Type'] = 'application/json';
   const res = await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/'+path, {
@@ -31,7 +31,7 @@ async function productionService(api) {
     return domain.service;
   }));
   assert.equal(services[0], services[1], 'Domains point at different Workers');
-  assert.notEqual(services[0], staging);
+  assert.notEqual(services[0], staging, 'Both public domains route to the staging Worker. Refusing automatic writes.');
   return services[0];
 }
 
@@ -56,6 +56,20 @@ async function active(api, service) {
   assert.equal(versions[0].percentage, 100);
   const id = versions[0].version_id;
   return {id, db:await database(api, service, id)};
+}
+
+// Read-only preflight for both automatic writers, before migrations and deployment.
+export async function verifyIsolation(config, api=cloudflare) {
+  assert.equal(config.name, staging);
+  const [binding] = config.d1_databases;
+  assert.equal(config.d1_databases.length, 1);
+  assert.equal(binding.binding, 'DB');
+  assert.equal(binding.database_name, staging);
+  assert.match(binding.database_id, uuid);
+  const production = await productionService(api);
+  const [live, test] = await Promise.all([active(api, production), active(api, staging)]);
+  assert(live.db !== test.db, 'Production and staging share D1');
+  assert(test.db === binding.database_id.toLowerCase(), 'Configured D1 differs from active staging');
 }
 
 // Only the Worker version and its traffic allocation are writable. Never inherit
@@ -89,4 +103,12 @@ export async function promote(checkpoint, api=cloudflare, probe=plan, guard=requ
   if (import.meta.main) console.log('Promoted checkpoint', checkpoint, 'Worker version', candidate.id, 'DB preserved');
 }
 
-if (import.meta.main) await promote(process.env.EXPECTED_CHECKPOINT);
+if (import.meta.main) {
+  if (process.argv[2] === '--check-staging') {
+    await verifyIsolation(JSON.parse(readFileSync('wrangler.jsonc')));
+    console.log('Verified distinct production and staging Workers and D1 bindings');
+  } else {
+    assert.equal(process.argv.length, 2);
+    await promote(process.env.EXPECTED_CHECKPOINT);
+  }
+}

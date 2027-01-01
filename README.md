@@ -53,13 +53,13 @@ Cloudflare writes. Only two identical, older production projections can advance.
 A newer version, conflicting data at the same checkpoint, failed probe or stale dispatch
 blocks promotion. Resolve the discrepancy and start a fresh run on current `main`.
 
-During the transition the old production Worker still reads the frozen `work`
-manifest. Leave production at 330 until a strictly higher checkpoint is staged.
-The old Worker has no `publicationBranch` field. Both domains must match the
-1 January 2027 SHA-256 values in `legacy330` for `/api/publication`, `/catalogue.json`,
-`/graph.json` and `/` exactly. A dispatch for 330 against that Worker is rejected.
-The new Worker must report `main`. Remove the legacy check and its test once
-the first higher checkpoint has been verified on both domains.
+
+Before each staging migration and deployment, both workflows check the
+Cloudflare custom domains, active versions and D1 bindings in read-only mode.
+If the domains point at staging, a database is shared, or the API cannot
+confirm isolation, the workflow stops before writing. Keep the public Worker
+and its DB intact. Use a separate staging service and DB before retrying.
+The staging token needs read access to these Worker resources.
 
 Configure the `cloudflare-production` GitHub environment for `main` with the
 `CLOUDFLARE_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret. The token must

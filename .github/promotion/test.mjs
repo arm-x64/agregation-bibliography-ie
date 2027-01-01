@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import worker from '../../dist/server/index.js';
-import {legacy330, plan, staging} from './check.mjs';
-import {promote} from './deploy.mjs';
+import {plan, staging} from './check.mjs';
+import {promote, verifyIsolation} from './deploy.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 const release = JSON.parse(read('inputs/catalogue-latest.json'));
@@ -52,21 +52,11 @@ test('manual main-only promotion shares the validation action and queue, with sc
   }
 });
 
-test('only the exact legacy snapshot can advance from the old publication branch', async () => {
-  const baseline = {
-    publication:'e4a6cb9995c19c35a3cb7638ecd8b41825332344da7d934f7939e4dcb808a173',
-    catalogue:'b7cecb2f4f8b013544e95714b42582f242a60de01891793004d4a25943947d09',
-    graph:'bfdcffe9b2d1319375d3d1aa08356de3e21beebd52e8c9495a245e6d1a27b3ec',
-    home:'4d769b44a71337f895eb5afc151e326525587c2b3ae6bb1a60a6dfc885cd43b2'
-  };
-  assert.equal(legacy330(331,baseline),true);
-  assert.equal(legacy330(330,baseline),false);
-  for(const key of Object.keys(baseline))
-    assert.equal(legacy330(331,{...baseline,[key]:'changed'}),false);
+test('reject a stale or unknown publication branch on either production host', async () => {
   for (const branch of [undefined,'work']) {
     const mismatch=fixture({}, (host,path)=>host===apex && path==='/api/publication' &&
       Response.json({...release,publicationBranch:branch,deployedCheckpoint:target,updateAvailable:false}));
-    await assert.rejects(plan(expected,mismatch),/legacy deployment|main/);
+    await assert.rejects(plan(expected,mismatch),/main/);
   }
 });
 
@@ -103,7 +93,7 @@ function account(fault) {
     if (body) writes.push(path);
     if (path.startsWith('domains?') && !body) {
       const hostname = path.split('=')[1];
-      const service = fault==='route' && hostname===www ? staging : 'production';
+      const service = fault==='public' || fault==='route' && hostname===www ? staging : 'production';
       return [{hostname,environment:'production',service,enabled:true}];
     }
     const [prefix,service,resource,id] = path.split('/');
@@ -131,8 +121,23 @@ function account(fault) {
     assert.deepEqual(JSON.parse(body),{strategy:'percentage',versions:[{version_id:draft,percentage:100}]});
     active=draft;
   }
-  return {api,writes};
+  return {api,writes,stagingDb};
 }
+
+test('both staging workflows verify separate Workers and D1 before every write', async () => {
+  for (const name of ['deploy-cloudflare-staging','sync-catalogue']) {
+    const workflow = read('.github/workflows/'+name+'.yml');
+    assert.equal(workflow.match(/node \.github\/promotion\/deploy\.mjs --check-staging\n +npx --yes wrangler@4 (?:d1 migrations|deploy)/g)?.length,2);
+  }
+  for (const fault of [null,'public','route','split','shared','missing','configured']) {
+    const {api,writes,stagingDb} = account(fault);
+    const config = {name:staging, d1_databases:[{binding:'DB',database_name:staging,
+      database_id:fault==='configured' ? randomUUID() : stagingDb}]};
+    if (fault) await assert.rejects(verifyIsolation(config,api));
+    else await verifyIsolation(config,api);
+    assert.deepEqual(writes,[]);
+  }
+});
 
 test('preserve the active production DB and deploy only the verified candidate', async () => {
   const {api,writes} = account();

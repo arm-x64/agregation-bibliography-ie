@@ -24,3 +24,14 @@ SHA-256 pour /api/publication et /, respectivement
 `4d769b44a71337f895eb5afc151e326525587c2b3ae6bb1a60a6dfc885cd43b2`.
 Les deux autres empreintes de transition sont celles des projections restaurées
 et vérifiées en production dans le journal des données.
+
+## 2027-01-01 08:45:07 UTC+01 · SUCCESS
+
+Le [déploiement staging nº 16](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108485272)
+du commit 3bb8ee62 a signalé qu’aucune migration D1 ne restait à appliquer.
+Après son exécution, les trois hôtes ont retourné publicationBranch=main,
+le même 330 et la même nouvelle page. Aucune promotion manuelle observée
+sur ce commit. Suppression du cas transitoire pour l’ancien Worker.
+Depuis ie, `node scripts/test-checkpoint.mjs && node .github/promotion/test.mjs`.
+Code 0, tests de reprise et 7 scénarios hors ligne réussis, dont le refus
+des domaines publics sur staging et de D1 partagée avant écriture.
