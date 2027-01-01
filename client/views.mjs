@@ -1,5 +1,5 @@
 import {credit,mainTitle,secondary,title,edition,step,guides,nameCase} from './model.mjs';
-import {esc,fmt,plural,repo,root,icon,iconBtn,external,jacket,lineName} from './ui.mjs';
+import {esc,fmt,plural,repo,blobRoot,icon,iconBtn,external,jacket,lineName} from './ui.mjs';
 import {graphShell} from './graph.mjs';
 
 export const bookLink=(m,id,full=false)=>`<button data-book="${id}" class="link">${esc(full?title(m.books.get(id)):mainTitle(m.books.get(id)))}</button>`;
@@ -67,20 +67,26 @@ export function notice(m,b){
       const repaired=['animathor.fr__','megamathsblog.blogspot.com__','perso.ens-rennes.fr__','sites.google.com__site__','sites.google.com__view__','www.agregorio.net__'].some(prefix=>s.source_filename.startsWith(prefix));
       const key=encodeURIComponent(s.source_filename);
       const directory=['ouvrages-candidats-325.csv','editions-329.csv'].includes(s.source_filename)?'review':'csv';
-      return `<div class="citation">${external(repo+'/blob/'+m.commit+'/data/'+directory+'/'+key,s.source_filename.split('__')[0])}
+      return `<div class="citation">${external(blobRoot(m)+'data/'+directory+'/'+key,s.source_filename.split('__')[0])}
         <p>${esc(s.source_filename)}</p><span>Ligne source ${esc(s.row??'inconnue')}</span>
-        ${repaired?' · '+external(root+'data/csv_repaired/'+key,'CSV réparé'):''}</div>`;
+        ${repaired?' · '+external(blobRoot(m)+'data/csv_repaired/'+key,'CSV réparé'):''}</div>`;
     }).join(''):b.reference?'':'<p class="muted">Aucune source associée à cette notice.</p>'}
   </section></div>`;
 }
+function guideLink(m,edge,label){
+  const guide=guides[step(edge)];
+  return guide?external(blobRoot(m)+'docs/'+guide[1],label??guide[0]):'';
+}
 export function edgeInfo(m,e){
-  const first=m.books.get(e.prerequisite_id),second=m.books.get(e.book_id),n=step(e);
+  const first=m.books.get(e.prerequisite_id),second=m.books.get(e.book_id);
+  const source=e.personal?esc(e.reference||'Lien enregistré dans votre bibliothèque privée.'):
+    [esc(e.note?.match(/^\[([^\]]+)\]/)?.[1]),guideLink(m,e)].filter(Boolean).join(' · ');
   return `<div class="edge-detail">${tag(e)}<p>${esc(reasonText(e)||'Aucune justification renseignée.')}</p>
     ${[first,second].map((b,i)=>`<div class="mini-record">${jacket(b)}<div>
       <small>${i?'Ouvrage suivant':'À lire en premier'}</small>
       ${bookLink(m,b.book_id,true)}<p>${esc(credit(b))}</p><small>${esc(edition(b))}</small></div></div>`).join('')}
-    ${e.personal?`<p>${esc(e.reference||'Lien enregistré dans votre bibliothèque privée.')}</p>`:`<p class="muted">${esc(e.note?.match(/^\[([^\]]+)\]/)?.[1]||'')} · ${guides[n]?external(root+'docs/'+guides[n][1],guides[n][0]):''}</p>`}
-    ${e.original?`<details><summary>Lien d’origine</summary>${tag(e.original)}<p>${esc(e.original.note)}</p>${external(root+'docs/'+guides[step(e.original)][1],'Justification du catalogue')}</details>`:''}
+    ${source?`<p${e.personal?'':' class="muted"'}>${source}</p>`:''}
+    ${e.original?`<details><summary>Lien d’origine</summary>${tag(e.original)}<p>${esc(e.original.note)}</p>${guideLink(m,e.original,'Justification du catalogue')}</details>`:''}
     <button data-intent="edge" data-key="${e.prerequisite_id}-${e.book_id}" class="outline">${icon('pen')}${e.personal?'Modifier ce lien':'Personnaliser ce lien'}</button>
     </div>`;
 }
@@ -181,10 +187,10 @@ export const about=data=>`<p>L’archive PostgreSQL ${data.version} et son graph
   <div><dt>Révision</dt><dd>${external(repo+'/commit/'+data.commit,data.commit.slice(0,12))}</dd></div>
   <div><dt>SHA-256</dt><dd><code>${esc(data.sha256)}</code></dd></div></dl>
   <div class="about-links">
-  ${external(repo+'/blob/'+data.commit+'/logs/metadata/'+data.version+'_execution.md','Journal de vérification')}
-  ${external(repo+'/blob/'+data.commit+'/logs/metadata/327_execution.md','Validation du graphe 327')}
-  ${external(root+'docs/database_design.md','Schéma de la base')}
-  ${external(root+'data/drawio/mathematics-roadmap.drawio','Carte des mathématiques')}
+  ${external(blobRoot(data)+'logs/metadata/'+data.version+'_execution.md','Journal de vérification')}
+  ${external(blobRoot(data)+'logs/metadata/327_execution.md','Validation du graphe 327')}
+  ${external(blobRoot(data)+'docs/database_design.md','Schéma de la base')}
+  ${external(blobRoot(data)+'data/drawio/mathematics-roadmap.drawio','Carte des mathématiques')}
   ${external(repo+'/tree/'+data.commit,'Dépôt du catalogue')}
   </div><p class="muted">Le catalogue public reste en lecture seule. Les flèches entre domaines de la carte ne créent aucun lien entre éditions.</p>
   <button class="outline" data-intent="verify">${icon('refresh')}Vérifier sur GitHub</button><p id="release-check" aria-live="polite"></p>`;

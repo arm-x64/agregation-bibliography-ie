@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert';
 import {model,readPlan,storePlan,exportPath,step,credit,facets,domainOptions,guides,withLibrary} from '../client/model.mjs';
 import {lineName} from '../client/ui.mjs';
 import {layout,curve,globalData} from '../client/graph.mjs';
-import {row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/views.mjs';
+import {about,row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/views.mjs';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const exists=p=>fs.existsSync(new URL('../'+p,import.meta.url));
 const raw=read('client/catalogue.json');
@@ -180,7 +180,41 @@ if(exists('inputs/sql-closure.json')){
   assert.deepEqual(pairs,JSON.parse(read('inputs/sql-closure.json')));
   console.log('PASS: all '+pairs.length+' reachability pairs identical to the PostgreSQL book_closure view');
 }
-for(const edge of m.edges)if(guides[step(edge)])assert(edgeInfo(m,edge).includes('docs/'+step(edge)));
+// Every public edge needs a guide, including those overridden in a private library.
+if(data.version>=330){
+  assert.equal(m.edges.filter(e=>step(e)===330).length,6);
+  assert.equal(guides[330]?.[1],'330_study_paths.md');
+}
+const edits=m.edges.map(e=>({...e,note:'[325] Note privée <b>'}));
+const editedEdges=withLibrary(data,{books:[],edges:edits}).dependencies;
+const guideLinks=html=>[...html.matchAll(/href="([^"]*\/docs\/[^"]*)"/g)].map(match=>match[1]);
+for(const edge of editedEdges){
+  const original=edge.original,n=step(original);
+  assert(guides[n],`Missing guide for ${original.note}`);
+  const [label,file]=guides[n];
+  assert(label.trim() && file.startsWith(n+'_') && file.endsWith('.md'));
+  const url=`https://github.com/arm-x64/agregation-bibliography/blob/${data.commit}/docs/${file}`;
+  assert.deepEqual(guideLinks(edgeInfo(m,original)),[url]);
+  const html=edgeInfo(m,edge);
+  assert(html.includes('Note privée &lt;b&gt;') && html.includes('Justification du catalogue'));
+  assert.deepEqual(guideLinks(html),[url]);
+}
+// A new snapshot must move the guides and general documentation together.
+const commit='a'.repeat(40);
+const [firstEdge]=m.edges;
+assert(edgeInfo({...m,commit},firstEdge).includes('/blob/'+commit+'/docs/'));
+assert(about({...data,commit}).includes('/blob/'+commit+'/docs/database_design.md'));
+// An undocumented original still has a readable justification, never a guessed URL.
+for(const [note,expected] of [['[999] Inconnu <b>','Inconnu &lt;b&gt;'],['Sans étape','Sans étape'],[null,'']]){
+  const edge=editedEdges[0],original={...edge.original,note};
+  for(const item of [original,{...edge,original}]){
+    const html=edgeInfo(m,item);
+    assert.deepEqual(guideLinks(html),[]);
+    assert.doesNotMatch(html,/undefined|Justification du catalogue|Inconnu <b>/);
+    if(expected)assert(html.includes(expected));
+  }
+}
+console.log(`PASS: pinned guides for ${m.edges.length} public edges and their overrides, undocumented originals`);
 assert.equal(credit(m.books.get(3007)),'Haïm Brézis');
 assert.deepEqual(new Set(m.order(plan.targets)),new Set([...plan.targets,...plan.targets.flatMap(id=>[...m.closure(id)])]));
 assert.deepEqual(new Set(m.order(plan.targets,'essential')),new Set([...plan.targets,...plan.targets.flatMap(id=>[...m.closure(id,'essential')])]));
@@ -265,6 +299,7 @@ assert.deepEqual(personal.order([1000001],'essential'),[1000001]);
 assert(!m.closure(1105,'essential').has(756));
 assert(personal.closure(1105,'essential').has(756));
 assert.equal(step(personal.direct(1000001)[0]),0);
+assert.deepEqual(guideLinks(edgeInfo(personal,personal.direct(1000001)[0])),[]);
 assert(gestureSafe(personal));
 function gestureSafe(index){
   const b=index.books.get(1000001);

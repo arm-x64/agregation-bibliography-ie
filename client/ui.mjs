@@ -3,7 +3,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 export const fmt = n => n.toLocaleString('fr-FR');
 export const plural = (n,word,multiple=word+'s')=>fmt(n)+' '+(n>1?multiple:word);
 export const repo = 'https://github.com/arm-x64/agregation-bibliography';
-export const root = repo + '/blob/f56fb6fe8188a51cc9ff9bed09769e7503484c82/';
+export const blobRoot = ({commit}) => repo + '/blob/' + commit + '/';
 const icons={
   building:'<path d="M2 9h20L12 3 2 9ZM5 12v6m4.7-6v6m4.6-6v6m4.7-6v6M3 21h18"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a6 6 0 0 1 6-5h3a6 6 0 0 1 6 5v2"/>',

@@ -25,7 +25,8 @@ export const guides = {
   323: ['Combinatoire, probabilités et statistiques', '323_probability.md'],
   324: ['Analyse numérique et optimisation', '324_numerical_optimization.md'],
   325: ['Équations différentielles', '325_differential_equations.md'],
-  327: ['Parcours en algèbre linéaire, EDO et EDP', '327_study_paths.md']
+  327: ['Parcours en algèbre linéaire, EDO et EDP', '327_study_paths.md'],
+  330: ['De Zill aux caractéristiques et à la corde vibrante', '330_study_paths.md']
 };
 // Broad filters match terms explicitly present in subject, in French or English.
 export const facets = [
