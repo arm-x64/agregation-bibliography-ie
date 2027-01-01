@@ -1,0 +1,62 @@
+name: Keep main builds in validation mode
+on:
+  push:
+    branches: [infra/manual-production-330]
+permissions: {}
+concurrency:
+  group: invariant-staging-deploy
+  cancel-in-progress: false
+  queue: max
+jobs:
+  guard:
+    if: github.repository == 'arm-x64/agregation-bibliography-ie' && github.event.created && github.ref == 'refs/heads/infra/manual-production-330'
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 3
+    steps:
+      - name: Scope the change to the verified production build command
+        env:
+          CF_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const {CF_ACCOUNT,CF_TOKEN} = process.env;
+          assert(/^[a-f0-9]{32}$/.test(CF_ACCOUNT) && CF_TOKEN);
+          const service='agregation-bibliography-ie';
+          const url='https://api.cloudflare.com/client/v4/accounts/'+CF_ACCOUNT+'/';
+          const request=async (path,init={})=>{
+            const res=await fetch(url+path,{...init,redirect:'error',signal:AbortSignal.timeout(20000),
+              headers:{Authorization:'Bearer '+CF_TOKEN,'Content-Type':'application/json'}});
+            const data=await res.json();
+            if(!res.ok || !data.success) throw Error('Cloudflare '+(init.method||'GET')+' failed: HTTP '+res.status+' code '+data.errors?.[0]?.code);
+            return data.result;
+          };
+          const current=async()=>{
+            const {deployments}=await request('workers/scripts/'+service+'/deployments');
+            const traffic=deployments[0].versions;
+            assert(traffic.length===1 && traffic[0].percentage===100);
+            return traffic[0].version_id;
+          };
+          const version=await current();
+          assert(version==='1fb29879-7a97-40a5-a133-1ffb780bc94b','Public version changed since the audit');
+          for(const host of ['invariant.fun','www.invariant.fun']){
+            const entries=await request('workers/domains?hostname='+host);
+            assert(entries.length===1 && entries[0].service===service && entries[0].enabled);
+          }
+          const tag=(await request('workers/scripts')).find(s=>s.id===service)?.tag;
+          assert(/^[a-zA-Z0-9_-]+$/.test(tag??''));
+          const path='builds/workers/'+tag;
+          const before=await request(path);
+          assert(before.git_repository.branch==='main' && before.production_settings.build_command==='npm run build');
+          const command=before.production_settings.deploy_command;
+          assert(/^(npx )?wrangler deploy$/.test(command),'Unexpected deploy command');
+          const dryRun=command+' --dry-run';
+          await request(path,{method:'PATCH',body:JSON.stringify({production_settings:{deploy_command:dryRun}})});
+          const after=await request(path);
+          assert(after.production_settings.deploy_command===dryRun);
+          assert(after.git_repository.branch==='main' && after.production_settings.build_command==='npm run build');
+          assert(after.previews_enabled===before.previews_enabled);
+          assert(await current()===version);
+          console.log('Verified dry-run on main, unchanged active production version and preview setting');
+          JS
