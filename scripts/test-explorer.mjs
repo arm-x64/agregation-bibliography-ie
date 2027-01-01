@@ -192,6 +192,8 @@ assert.equal(guides[333]?.[1],'333_study_paths.md');
 if(data.version>=333)assert(m.edges.some(e=>step(e)===333));
 assert.equal(guides[334]?.[1],'334_study_paths.md');
 if(data.version>=334)assert.equal(m.edges.filter(e=>step(e)===334).length,9);
+assert.equal(guides[335]?.[1],'335_study_paths.md');
+if(data.version>=335)assert.equal(m.edges.filter(e=>step(e)===335).length,10);
 const edits=m.edges.map(e=>({...e,note:'[325] Note privée <b>'}));
 const editedEdges=withLibrary(data,{books:[],edges:edits}).dependencies;
 const guideLinks=html=>[...html.matchAll(/href="([^"]*\/docs\/[^"]*)"/g)].map(match=>match[1]);
