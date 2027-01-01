@@ -12,13 +12,13 @@ The explorer reads that project without changing it.
   The original 330 pin `fb4966cf` remains reachable on `work` after the grouped
   merge. Keep it unchanged. See the [upstream release checks](https://github.com/arm-x64/agregation-bibliography/blob/main/docs/catalogue_guide.md#publish-from-main).
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
-  Checkpoint 336 contains 2,320 records, 2,217 classified subjects and 3,221 source links. General mathematics is grouped separately from the 103 unclassified records. The six editions added in step 326 cite
+  Checkpoint 337 contains 2,320 records, 2,256 classified subjects and 3,221 source links. General mathematics is grouped separately from the 64 unresolved records. The six editions added in step 326 cite
   `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
 - `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
   Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
 - `client/graph.json` and `client/catalogue.json` come from the same verified restore.
-  Step 336 extends the graph with probability, statistics, Markov chains and stochastic calculus. At 336 the graph covers 69 editions with
-  87 direct links (40 essential and 47 recommended), 209 reachable pairs and a maximum depth of 6.
+  Step 337 extends the graph with measure theory, functional analysis, operators and distributions. At 337 the graph covers 76 editions with
+  99 direct links (46 essential and 53 recommended), 244 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
 - Arrows point from prerequisite_id to book_id. A topological traversal includes each
