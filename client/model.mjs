@@ -27,7 +27,8 @@ export const guides = {
   325: ['Équations différentielles', '325_differential_equations.md'],
   327: ['Parcours en algèbre linéaire, EDO et EDP', '327_study_paths.md'],
   330: ['De Zill aux caractéristiques et à la corde vibrante', '330_study_paths.md'],
-  332: ['De l’algèbre linéaire aux géométries affine, projective et différentielle', '332_study_paths.md']
+  332: ['De l’algèbre linéaire aux géométries affine, projective et différentielle', '332_study_paths.md'],
+  333: ['Logique, combinatoire et algorithmique', '333_study_paths.md']
 };
 // Broad filters match terms explicitly present in subject, in French or English.
 export const facets = [
