@@ -29,6 +29,11 @@ assert(m.subjects.size>0);
 const unclassified=ids(m.sorted.filter(b=>!b.subject));
 assert.deepEqual(m.domains.get('none'),new Set(unclassified));
 assert.deepEqual(ids(m.search('','',false,'all','title',{facet:'none'})),unclassified);
+const generalists=ids(m.sorted.filter(b=>['Mathématiques générales','General mathematics','General mathematics; Agrégation preparation'].includes(b.subject)));
+assert.deepEqual(m.domains.get('generalistes'),new Set(generalists));
+assert.deepEqual(ids(m.search('','',false,'all','title',{facet:'generalistes'})),generalists);
+assert(!generalists.some(id=>m.domains.get('none').has(id)));
+assert.deepEqual(domainOptions(m.subjects,'ouvrages généralistes').broad.map(([key])=>key),['generalistes']);
 assert(m.domains.get('numerique').has(2993));
 assert.deepEqual(ids(m.search('allaire','',true,'author','featured',{facet:'numerique'})),[2993]);
 assert(ids(m.search('haim brezis','','','author')).includes(3007));
@@ -108,7 +113,7 @@ if(data.version===329){
       assert.deepEqual(domainOptions(m.subjects,q).broad.map(([key])=>key),[facet]);
     }
   }
-  const covered=new Set(facets.flatMap(([key])=>[...m.domains.get(key)]));
+  const covered=new Set(facets.filter(([key])=>key!=='generalistes').flatMap(([key])=>[...m.domains.get(key)]));
   assert.equal(covered.size,539);
   assert.deepEqual([...m.links].filter(id=>!covered.has(id)),[3097]);
   assert(m.domains.get('algebre').has(3211));
@@ -194,6 +199,8 @@ assert.equal(guides[334]?.[1],'334_study_paths.md');
 if(data.version>=334)assert.equal(m.edges.filter(e=>step(e)===334).length,9);
 assert.equal(guides[335]?.[1],'335_study_paths.md');
 if(data.version>=335)assert.equal(m.edges.filter(e=>step(e)===335).length,10);
+assert.equal(guides[336]?.[1],'336_study_paths.md');
+if(data.version>=336)assert.equal(m.edges.filter(e=>step(e)===336).length,11);
 const edits=m.edges.map(e=>({...e,note:'[325] Note privée <b>'}));
 const editedEdges=withLibrary(data,{books:[],edges:edits}).dependencies;
 const guideLinks=html=>[...html.matchAll(/href="([^"]*\/docs\/[^"]*)"/g)].map(match=>match[1]);

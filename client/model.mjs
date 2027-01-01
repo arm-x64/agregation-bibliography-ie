@@ -30,10 +30,12 @@ export const guides = {
   332: ['De l’algèbre linéaire aux géométries affine, projective et différentielle', '332_study_paths.md'],
   333: ['Logique, combinatoire et algorithmique', '333_study_paths.md'],
   334: ['De l’arithmétique aux corps, à la théorie de Galois et à la cryptographie', '334_study_paths.md'],
-  335: ['Des séries aux fonctions holomorphes, à Fourier et aux applications', '335_study_paths.md']
+  335: ['Des séries aux fonctions holomorphes, à Fourier et aux applications', '335_study_paths.md'],
+  336: ['Des probabilités aux statistiques, aux chaînes de Markov et au calcul stochastique', '336_study_paths.md']
 };
 // Broad filters match terms explicitly present in subject, in French or English.
 export const facets = [
+  ['generalistes','Mathématiques générales',/\b(mathematiques generales|general mathematics)\b/,'ouvrages généralistes'],
   ['analyse','Analyse',/\b(analyse|analysis)\b/],
   ['edo','Équations différentielles ordinaires (EDO)',
     /\b(edos?|odes?|equations? differentielles? ordinaires?|ordinary differential equations?)\b/,
