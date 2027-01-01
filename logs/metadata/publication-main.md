@@ -35,3 +35,17 @@ sur ce commit. Suppression du cas transitoire pour l’ancien Worker.
 Depuis ie, `node scripts/test-checkpoint.mjs && node .github/promotion/test.mjs`.
 Code 0, tests de reprise et 7 scénarios hors ligne réussis, dont le refus
 des domaines publics sur staging et de D1 partagée avant écriture.
+
+## 2027-01-01 08:46 UTC+01 · PARTIAL
+
+Sur 95a14613, [CI 46](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108739730)
+réussie. Le [contrôle de staging 17](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108739720/job/164457752234)
+a échoué à 08:46:04, avant Wrangler. Aucune liaison sur la version active
+du service des domaines publics, une attendue. Aucune écriture D1 ni
+publication de Worker dans cette exécution. Voir le diagnostic dans
+[la procédure de reprise](../../docs/cloudflare-migration.md#verify-isolation-before-the-next-checkpoint).
+
+Depuis ie, `NODE_EXTRA_CA_CERTS="$CODEX_PROXY_CERT" EXPECTED_CHECKPOINT=330 node .github/promotion/check.mjs --verify`.
+SUCCESS, code 0 en lecture seule. La page, le catalogue, le graphe,
+les métadonnées et la révision source du 330 sont conformes sur les
+deux domaines et l’URL de staging. Cette comparaison ne prouve pas l’isolation.

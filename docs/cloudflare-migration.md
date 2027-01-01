@@ -1,8 +1,48 @@
 # Cloudflare migration: staging first
 
-For current catalogue releases on the existing production domains, see
-[manual promotion](../README.md#promote-a-staged-catalogue). The cutover notes
-below record the initial migration plan.
+## Verify isolation before the next checkpoint
+
+On 1 January 2027, [staging run 16](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108485272)
+reported no pending migrations. Both public domains and the staging URL began
+reporting `publicationBranch: "main"` and serving the same new homepage during
+that deployment. The catalogue and graph remained byte-identical to checkpoint 330.
+There was no manual promotion for that revision.
+
+[Staging run 17](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108739720/job/164457752234)
+resolved both custom domains to the same service, distinct from the staging
+service. The active custom-domain version returned zero resource bindings.
+The deployment code expects one D1 binding named `DB`. The preflight stopped
+before Wrangler ran. This observation alone does not establish which Worker
+actually handles library requests. A forwarding Worker is one possible explanation.
+
+1. Inspect both custom domains, route patterns, any forwarding code and the
+   active versions in Cloudflare. Identify the Worker that serves the application
+   and its actual DB binding. Preserve that service, its routing and database.
+2. Verify a separate staging Worker and separate staging D1. If the public service
+   forwards requests, account for the actual backend when selecting the production
+   target. Never replace a forwarding service with the application or assign it
+   the staging database just to pass the check.
+3. From an up-to-date explorer checkout, build with `npm run build`. With
+   `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CF_STAGING_D1_DATABASE_ID`
+   supplied privately, run this read-only check without invoking Wrangler.
+
+   ```sh
+   node --input-type=module <<'JS'
+   import {verifyIsolation} from './.github/promotion/deploy.mjs'
+   import {staging} from './.github/promotion/check.mjs'
+   await verifyIsolation({name:staging, d1_databases:[{
+     binding:'DB', database_name:staging, database_id:process.env.CF_STAGING_D1_DATABASE_ID
+   }]})
+   JS
+   ```
+
+4. Require a successful check and independent routing before resuming staging.
+   Verify both public deployments stay at the previous checkpoint throughout
+   staging, then use [manual promotion](../README.md#promote-a-staged-catalogue).
+   Verify both live domains with `EXPECTED_CHECKPOINT=330 node .github/promotion/check.mjs --verify`
+   using the actual promoted number in place of 330.
+
+The notes below record the initial migration plan and its assumptions.
 
 ## Scope and safety
 

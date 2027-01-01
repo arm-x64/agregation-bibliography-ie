@@ -31,6 +31,12 @@ The explorer reads that project without changing it.
 
 ## Promote a staged catalogue
 
+**Deployment paused after the 330 transition.** On 1 January 2027 both public
+hosts followed the staging update. The Cloudflare preflight found no D1 binding
+on the active Worker serving the custom domains. See the [isolation check and
+recovery steps](docs/cloudflare-migration.md#verify-isolation-before-the-next-checkpoint)
+before publishing a higher checkpoint. Manifest discovery and projection tests remain active.
+
 Wait for successful sync and check that staging reports `publicationBranch: "main"`
 and the expected deployed checkpoint, step and source commit at `/api/publication`.
 Run [Promote catalogue to production](.github/workflows/promote-catalogue.yml) manually
@@ -40,7 +46,7 @@ on `main` with the exact checkpoint in the committed manifest.
 gh workflow run promote-catalogue.yml --ref main -f checkpoint="$(node -p "require('./inputs/catalogue-latest.json').checkpoint")"
 ```
 
-The scheduler only updates staging. Promotion shares the staging queue and reuses the
+The scheduler targets staging. Promotion shares the staging queue and reuses the
 [sync validation action](.github/actions/validate-catalogue/action.yml). It checks the
 archive SHA-256, regenerates the catalogue, graph, fingerprints and SQL closure on
 PostgreSQL 17, runs the tests and requires a clean diff. It never pushes projections.
@@ -52,7 +58,6 @@ reported by `/api/publication`. Matching production data and client revision ski
 Cloudflare writes. Only two identical, older production projections can advance.
 A newer version, conflicting data at the same checkpoint, failed probe or stale dispatch
 blocks promotion. Resolve the discrepancy and start a fresh run on current `main`.
-
 
 Before each staging migration and deployment, both workflows check the
 Cloudflare custom domains, active versions and D1 bindings in read-only mode.
