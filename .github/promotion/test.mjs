@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import worker from '../../dist/server/index.js';
-import {plan, staging} from './check.mjs';
+import {legacy330, plan, staging} from './check.mjs';
 import {promote} from './deploy.mjs';
 
 const read = path => readFileSync(path, 'utf8');
@@ -23,10 +23,13 @@ function fixture(versions={}, override=()=>{}) {
     const commit = v === target ? release.source_commit : 'a'.repeat(40);
     const reply = override(hostname,pathname);
     if (reply) return reply;
-    if (hostname==='raw.githubusercontent.com') return Response.json(release);
+    if (hostname==='raw.githubusercontent.com') {
+      assert.equal(pathname,'/arm-x64/agregation-bibliography/main/catalogue-latest.json');
+      return Response.json(release);
+    }
     if (pathname === '/') return new Response(html);
     if (pathname === '/api/publication') return Response.json({
-      ...release, deployedCheckpoint:v, deployedStep:v, deployedCommit:commit, updateAvailable:v<target
+      ...release, publicationBranch:'main', deployedCheckpoint:v, deployedStep:v, deployedCommit:commit, updateAvailable:v<target
     });
     if (v === target) return new Response(read('client'+pathname));
     if (pathname === '/catalogue.json') return Response.json({
@@ -46,6 +49,24 @@ test('manual main-only promotion shares the validation action and queue, with sc
   for (const text of [workflow,read('.github/workflows/sync-catalogue.yml')]) {
     assert.match(text,/group: invariant-staging-deploy\n  cancel-in-progress: false\n  queue: max/);
     assert(text.includes('uses: ./.github/actions/validate-catalogue'));
+  }
+});
+
+test('only the exact legacy snapshot can advance from the old publication branch', async () => {
+  const baseline = {
+    publication:'e4a6cb9995c19c35a3cb7638ecd8b41825332344da7d934f7939e4dcb808a173',
+    catalogue:'b7cecb2f4f8b013544e95714b42582f242a60de01891793004d4a25943947d09',
+    graph:'bfdcffe9b2d1319375d3d1aa08356de3e21beebd52e8c9495a245e6d1a27b3ec',
+    home:'4d769b44a71337f895eb5afc151e326525587c2b3ae6bb1a60a6dfc885cd43b2'
+  };
+  assert.equal(legacy330(331,baseline),true);
+  assert.equal(legacy330(330,baseline),false);
+  for(const key of Object.keys(baseline))
+    assert.equal(legacy330(331,{...baseline,[key]:'changed'}),false);
+  for (const branch of [undefined,'work']) {
+    const mismatch=fixture({}, (host,path)=>host===apex && path==='/api/publication' &&
+      Response.json({...release,publicationBranch:branch,deployedCheckpoint:target,updateAvailable:false}));
+    await assert.rejects(plan(expected,mismatch),/legacy deployment|main/);
   }
 });
 

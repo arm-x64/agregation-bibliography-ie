@@ -8,12 +8,14 @@ runs:
       run: |
         set -euo pipefail
         mkdir -p inputs
-        curl -fsSL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?run=${GITHUB_RUN_ID}" -o inputs/catalogue-latest.json
+        curl -fsSL "https://raw.githubusercontent.com/arm-x64/agregation-bibliography/main/catalogue-latest.json?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o inputs/catalogue-latest.json
         if [[ -n "${EXPECTED_CHECKPOINT:-}" ]]; then
           git diff --exit-code HEAD -- inputs/catalogue-latest.json
           test "$EXPECTED_CHECKPOINT" = "$(node -p "require('./inputs/catalogue-latest.json').checkpoint")"
         fi
         node --input-type=module <<'JS'
+        import {execFileSync} from 'node:child_process';
+        import assert from 'node:assert/strict';
         import fs from 'node:fs';
         const m=JSON.parse(fs.readFileSync('inputs/catalogue-latest.json','utf8'));
         if(m.schema_version!==1 || !Number.isSafeInteger(m.checkpoint) || m.checkpoint<1) throw Error('Invalid manifest');
@@ -22,6 +24,8 @@ runs:
         if(m.archive.match(/-(\d+)\.dump$/)?.[1]!==String(m.checkpoint)) throw Error('Archive/checkpoint mismatch');
         const current=JSON.parse(fs.readFileSync('client/catalogue.json','utf8'));
         if(m.checkpoint<current.version) throw Error('Refusing catalogue rollback');
+        if(m.checkpoint===current.version)
+          assert.deepEqual(m,JSON.parse(execFileSync('git',['show','HEAD:inputs/catalogue-latest.json'])), 'Changed manifest at the same checkpoint');
         if(!Number.isSafeInteger(m.books) || m.books<1) throw Error('Invalid book count');
         fs.writeFileSync('inputs/release.json',JSON.stringify(m));
         JS

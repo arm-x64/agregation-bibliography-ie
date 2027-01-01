@@ -4,7 +4,7 @@ const graphInfo=JSON.parse(files['/graph.json'][1]);
 let checked;
 async function publication(){
   if(checked && checked.until>Date.now())return json(checked.result);
-  const res=await fetch('https://raw.githubusercontent.com/arm-x64/agregation-bibliography/work/catalogue-latest.json?refresh='+Date.now(),{headers:{Accept:'application/json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(6000),cache:'no-store'});
+  const res=await fetch('https://raw.githubusercontent.com/arm-x64/agregation-bibliography/main/catalogue-latest.json?refresh='+Date.now(),{headers:{Accept:'application/json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(6000),cache:'no-store'});
   if(!res.ok)throw new ReaderError('Manifest GitHub indisponible. Le catalogue vérifié reste accessible.',503);
   const manifest=await res.json();
   insist(manifest.schema_version===1 && Number.isSafeInteger(manifest.checkpoint) && manifest.checkpoint>0,'Manifest invalide.',502);
@@ -12,7 +12,7 @@ async function publication(){
   insist(/^[a-f0-9]{64}$/.test(manifest.sha256||''),'Empreinte du manifest invalide.',502);
   const head=manifest.source_commit;
   insist(/^[0-9a-f]{40}$/.test(head||''),'Révision source du manifest invalide.',502);
-  const result={...manifest,head,deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,deployedCommit:graphInfo.commit,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
+  const result={...manifest,head,publicationBranch:'main',deployedCheckpoint:graphInfo.checkpoint,deployedStep:graphInfo.step,deployedCommit:graphInfo.commit,updateAvailable:manifest.checkpoint>graphInfo.checkpoint};
   checked={result,until:Date.now()+60000};
   return json(result);
 }

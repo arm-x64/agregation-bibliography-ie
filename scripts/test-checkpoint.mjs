@@ -24,10 +24,20 @@ assert.equal(guarded.length,5);
 for(const step of guarded)assert.match(step,/^        if: steps\.staging\.outputs\.deploy == 'true'$/m);
 
 // Exercise the bundled Worker offline, including its distinction between upstream and deployed.
-globalThis.fetch=async ()=>Response.json(release);
+const source='https://raw.githubusercontent.com/arm-x64/agregation-bibliography/main/catalogue-latest.json';
+const action=read('.github/actions/validate-catalogue/action.yml');
+assert(action.includes(source+'?run='));
+assert(!action.includes('/work/catalogue-latest.json'));
+for(const path of ['$ARCHIVE','$FINGERPRINTS','sql/diagnostics/reviewed_catalogue_fingerprints.sql'])
+  assert(action.includes('agregation-bibliography/$HEAD/'+path));
+globalThis.fetch=async url=>{
+  assert.equal(url.split('?')[0],source);
+  return Response.json(release);
+};
 const local=url=>worker.fetch(new Request(url),{});
 await verifyStaging(local);
 const publication=await (await local('https://test.example/api/publication')).json();
+assert.equal(publication.publicationBranch,'main');
 const override=(path,reply)=>url=>url.endsWith(path)?reply():local(url);
 const published=patch=>override('/api/publication',()=>Response.json({...publication,...patch}));
 const older=release.checkpoint-1;
@@ -41,6 +51,7 @@ await assert.rejects(verifyStaging(stale),/differs from the validated build/);
 assert.equal(await planStaging(stale),true);
 assert.equal(await planStaging(local),false);
 for(const patch of [
+  {publicationBranch:undefined},
   {deployedCheckpoint:older,updateAvailable:true}, {deployedStep:older}, {deployedCommit:previousCommit}
 ]){
   assert.equal(await planStaging(published(patch)),true);

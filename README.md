@@ -1,11 +1,16 @@
 # Agrégation · Bibliothèque
 
 Public catalogue with optional private libraries. The site source is maintained separately from
-[arm-x64/agregation-bibliography on work](https://github.com/arm-x64/agregation-bibliography/tree/work).
+[arm-x64/agregation-bibliography on main](https://github.com/arm-x64/agregation-bibliography/tree/main).
 The explorer reads that project without changing it.
 
 ## Provenance and reading order
 
+- Sync, the Worker and manual promotion discover releases only through
+  [main](https://github.com/arm-x64/agregation-bibliography/blob/main/catalogue-latest.json).
+  Archives, fingerprints, SQL and citations stay pinned to `source_commit`.
+  The original 330 pin `fb4966cf` remains reachable on `work` after the grouped
+  merge. Keep it unchanged. See the [upstream release checks](https://github.com/arm-x64/agregation-bibliography/blob/main/docs/catalogue_guide.md#publish-from-main).
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
   Checkpoint 330 contains 2,320 records and 3,221 source links. The six editions added in step 326 cite
   `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
@@ -26,11 +31,13 @@ The explorer reads that project without changing it.
 
 ## Promote a staged catalogue
 
+Wait for successful sync and check that staging reports `publicationBranch: "main"`
+and the expected deployed checkpoint, step and source commit at `/api/publication`.
 Run [Promote catalogue to production](.github/workflows/promote-catalogue.yml) manually
-on `main` with the exact checkpoint in the committed manifest. For example, after staging 330,
+on `main` with the exact checkpoint in the committed manifest.
 
 ```sh
-gh workflow run promote-catalogue.yml --ref main -f checkpoint=330
+gh workflow run promote-catalogue.yml --ref main -f checkpoint="$(node -p "require('./inputs/catalogue-latest.json').checkpoint")"
 ```
 
 The scheduler only updates staging. Promotion shares the staging queue and reuses the
@@ -45,6 +52,14 @@ reported by `/api/publication`. Matching production data and client revision ski
 Cloudflare writes. Only two identical, older production projections can advance.
 A newer version, conflicting data at the same checkpoint, failed probe or stale dispatch
 blocks promotion. Resolve the discrepancy and start a fresh run on current `main`.
+
+During the transition the old production Worker still reads the frozen `work`
+manifest. Leave production at 330 until a strictly higher checkpoint is staged.
+The old Worker has no `publicationBranch` field. Both domains must match the
+1 January 2027 SHA-256 values in `legacy330` for `/api/publication`, `/catalogue.json`,
+`/graph.json` and `/` exactly. A dispatch for 330 against that Worker is rejected.
+The new Worker must report `main`. Remove the legacy check and its test once
+the first higher checkpoint has been verified on both domains.
 
 Configure the `cloudflare-production` GitHub environment for `main` with the
 `CLOUDFLARE_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret. The token must
@@ -135,7 +150,7 @@ adapter. Only the development server has viewport and example-reader facilities.
 No simulated identity or preview route is included in the deployed Worker.
 
 To regenerate the projections locally on Linux, provide a verified checkout of the upstream
-`work` branch, PostgreSQL 17 and a free loopback port 55438. Run as an unprivileged user.
+`main` branch, PostgreSQL 17 and a free loopback port 55438. Run as an unprivileged user.
 The runner retains its private reports and stopped test cluster under ignored `inputs/`.
 
 ```sh

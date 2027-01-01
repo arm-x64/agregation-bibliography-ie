@@ -18,6 +18,7 @@ async function stagingDifferences(request=fetch){
   assert.equal(p.source_commit,release.source_commit);
   assert.equal(p.sha256,release.sha256);
   const differences=[];
+  if(p.publicationBranch!=='main')differences.push('publicationBranch');
   const checkVersion=(value,label)=>{
     assert(Number.isSafeInteger(value) && value>0 && value<=release.checkpoint,
       label+' has an invalid or newer checkpoint');

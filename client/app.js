@@ -566,7 +566,7 @@ async function handleIntent(button){
     try{
       const data=await getJson('/api/publication');
       out.textContent=data.head===snapshot.commit&&data.checkpoint===snapshot.checkpoint?
-        'À jour sur work. Catalogue '+snapshot.version+', graphe '+snapshot.step+'.':
+        'À jour sur main. Catalogue '+snapshot.version+', graphe '+snapshot.step+'.':
         'Révision GitHub '+data.head.slice(0,8)+' · Dernier checkpoint '+(data.checkpoint||'inconnu')+'. Version déployée '+snapshot.version+'. '+(data.updateAvailable?'Une mise à jour est disponible.':'Le site est à jour.');
     }catch{out.textContent='GitHub est indisponible. Vous pouvez consulter les liens de vérification ci-dessus.'}
     finally{button.disabled=false}
