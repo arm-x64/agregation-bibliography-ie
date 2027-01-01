@@ -10,10 +10,13 @@ async function cloudflare(path, body) {
   assert(token, 'Missing Cloudflare token');
   const headers = {Authorization:'Bearer '+token};
   if (typeof body === 'string') headers['Content-Type'] = 'application/json';
-  const res = await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/'+path, {
+  const routes = /^zones\/[a-f0-9]{32}\/workers\/routes$/.test(path);
+  if (routes) assert.equal(body, undefined);
+  const endpoint = routes ? path : 'accounts/'+account+'/workers/'+path;
+  const res = await fetch('https://api.cloudflare.com/client/v4/'+endpoint, {
     method:body ? 'POST' : 'GET', body, headers, redirect:'error', signal:AbortSignal.timeout(30000)
   });
-  assert(res.ok, path+' returned '+res.status);
+  assert(res.ok, (routes ? 'Worker routes' : path)+' returned '+res.status);
   if (!body && /^scripts\/[a-z0-9-]+$/.test(path)) return res.text();
   const data = await res.json();
   assert(data.success && data.result, 'Cloudflare refused '+path);
@@ -36,19 +39,40 @@ async function productionService(api) {
   return services[0];
 }
 
+// These are diagnostic hints only. Never log Worker code, settings, identifiers
+// or route patterns, and never select a deployment target from these hints.
+async function missingBinding(api, service) {
+  const hints = {};
+  const base = 'scripts/'+service;
+  try {
+    const {bindings} = await api(base+'/settings');
+    hints.settingsDB = bindings.some(b=>b.type==='d1' && b.name==='DB');
+  } catch { hints.settingsDB = 'unavailable'; }
+  try {
+    const source = await api(base);
+    hints.stagingURL = source.includes(staging+'.cloudflare-broadside020.workers.dev');
+    hints.stagingName = source.includes(staging);
+    hints.workersDev = source.includes('.workers.dev');
+    hints.application = source.includes('/api/publication');
+    hints.fetch = /\bfetch\s*\(/.test(source);
+  } catch { hints.script = 'unavailable'; }
+  try {
+    const [domain] = await api('domains?hostname='+domains[0]);
+    assert.match(domain.zone_id, /^[a-f0-9]{32}$/);
+    const routes = await api('zones/'+domain.zone_id+'/workers/routes');
+    hints.zoneRoutes = routes.length;
+    hints.routesToStaging = routes.filter(r=>r.script===staging).length;
+    hints.routesToPublic = routes.filter(r=>r.script===service).length;
+  } catch { hints.zoneRoutes = 'unavailable'; }
+  throw Error('Public Worker has no DB binding. Deployment blocked. '+JSON.stringify(hints));
+}
+
 async function database(api, service, id) {
   assert.match(id, uuid);
   const version = await api('scripts/'+service+'/versions/'+id);
   assert.equal(version.id, id);
   const bindings = version.resources.bindings;
-  if (bindings?.length === 0 && service !== staging) {
-    // Diagnostic only. Do not execute or log the script, or infer a deployment
-    // target from its contents. A forwarder must never be replaced implicitly.
-    const source = await api('scripts/'+service);
-    const referencesStaging = source.includes(staging+'.cloudflare-broadside020.workers.dev');
-    throw Error('Public Worker has no DB binding. Script references staging URL: '+referencesStaging+
-      '. Check custom domains and forwarding before deploying.');
-  }
+  if (bindings?.length === 0 && service !== staging) return missingBinding(api, service);
   assert.equal(bindings.length, 1, 'Unexpected bindings, refusing to replace them');
   const [db] = bindings;
   assert.equal(db.type, 'd1');

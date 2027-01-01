@@ -94,8 +94,12 @@ function account(fault) {
     if (path.startsWith('domains?') && !body) {
       const hostname = path.split('=')[1];
       const service = fault==='public' || fault==='route' && hostname===www ? staging : 'production';
-      return [{hostname,environment:'production',service,enabled:true}];
+      return [{hostname,environment:'production',service,enabled:true,zone_id:'a'.repeat(32)}];
     }
+    if (path==='zones/'+'a'.repeat(32)+'/workers/routes' && !body)
+      return [{script:staging,pattern:'private-route'}];
+    if (path==='scripts/production/settings' && !body)
+      return {bindings:[{type:'d1',name:'DB',database_id:db}]};
     const [prefix,service,resource,id] = path.split('/');
     assert.equal(prefix,'scripts');
     assert([staging,'production'].includes(service));
@@ -164,7 +168,11 @@ test('current catalogue still verifies production access, forwarding and D1 with
   assert.match(workflow,/if: steps.plan.outputs.deploy == 'false'[\s\S]*--check-production/);
   for (const fault of [null,'public','route','split','shared','missing','forwarder']) {
     const {api,writes} = account(fault);
-    if (fault==='forwarder') await assert.rejects(checkProduction(api), /references staging URL: true/);
+    if (fault==='forwarder') await assert.rejects(checkProduction(api), error=>{
+      assert.match(error.message, /"settingsDB":true.*"stagingURL":true.*"routesToStaging":1/);
+      assert.doesNotMatch(error.message, /private-route|workers\.dev|[a-f0-9]{8}-/);
+      return true;
+    });
     else if (fault) await assert.rejects(checkProduction(api));
     else await checkProduction(api);
     assert.deepEqual(writes,[]);
