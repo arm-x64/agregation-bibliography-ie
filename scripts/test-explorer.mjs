@@ -185,6 +185,9 @@ if(data.version>=330){
   assert.equal(m.edges.filter(e=>step(e)===330).length,6);
   assert.equal(guides[330]?.[1],'330_study_paths.md');
 }
+// A future staged projection must expose the exact guide for its new step.
+assert.equal(guides[332]?.[1],'332_study_paths.md');
+if(data.version>=332)assert(m.edges.some(e=>step(e)===332));
 const edits=m.edges.map(e=>({...e,note:'[325] Note privée <b>'}));
 const editedEdges=withLibrary(data,{books:[],edges:edits}).dependencies;
 const guideLinks=html=>[...html.matchAll(/href="([^"]*\/docs\/[^"]*)"/g)].map(match=>match[1]);
