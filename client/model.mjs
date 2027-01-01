@@ -31,7 +31,8 @@ export const guides = {
   333: ['Logique, combinatoire et algorithmique', '333_study_paths.md'],
   334: ['De l’arithmétique aux corps, à la théorie de Galois et à la cryptographie', '334_study_paths.md'],
   335: ['Des séries aux fonctions holomorphes, à Fourier et aux applications', '335_study_paths.md'],
-  336: ['Des probabilités aux statistiques, aux chaînes de Markov et au calcul stochastique', '336_study_paths.md']
+  336: ['Des probabilités aux statistiques, aux chaînes de Markov et au calcul stochastique', '336_study_paths.md'],
+  337: ['De la mesure aux espaces fonctionnels, aux opérateurs et aux distributions', '337_study_paths.md']
 };
 // Broad filters match terms explicitly present in subject, in French or English.
 export const facets = [
