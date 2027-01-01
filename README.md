@@ -12,13 +12,13 @@ The explorer reads that project without changing it.
   The original 330 pin `fb4966cf` remains reachable on `work` after the grouped
   merge. Keep it unchanged. See the [upstream release checks](https://github.com/arm-x64/agregation-bibliography/blob/main/docs/catalogue_guide.md#publish-from-main).
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
-  Checkpoint 331 contains 2,320 records, 748 classified subjects and 3,221 source links. The six editions added in step 326 cite
+  Checkpoint 332 contains 2,320 records, 1,095 classified subjects and 3,221 source links. The six editions added in step 326 cite
   `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
 - `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
   Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
 - `client/graph.json` and `client/catalogue.json` come from the same verified restore.
-  Step 330 connects the four editions from step 329. The graph covers 32 editions with
-  38 direct links (19 essential and 19 recommended), 90 reachable pairs and a maximum depth of 6.
+  Step 332 connects new affine, projective and differential geometry paths. At 332 the graph covers 39 editions with
+  46 direct links (25 essential and 21 recommended), 104 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
 - Arrows point from prerequisite_id to book_id. A topological traversal includes each
