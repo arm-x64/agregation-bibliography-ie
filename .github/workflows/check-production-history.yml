@@ -36,6 +36,10 @@ jobs:
             assert(response.ok,'Metadata GET failed: '+response.status);
             const data=await response.json();
             assert(data.success);
+            if(path.startsWith('d1/database')) {
+              console.log('D1 metadata inventory',JSON.stringify({count:data.result.length,total:data.result_info?.total_count,
+                otherBibliographyNames:data.result.filter(b=>b.uuid!==staging[0] && /invariant|bibliogra|agregation/i.test(b.name)).length}));
+            }
             return data.result;
           };
           for(const host of ['invariant.fun','www.invariant.fun']){
@@ -85,6 +89,8 @@ jobs:
           if(tag && /^[a-zA-Z0-9_-]+$/.test(tag)){
             const config=await get('builds/workers/'+tag,true);
             if(config) console.log('Workers Builds',JSON.stringify({main:config.git_repository?.branch==='main',
+              standardDeploy: /^(npx )?wrangler deploy$/.test(config.production_settings?.deploy_command??''),
+              buildOnly:config.production_settings?.build_command==='npm run build',
               deploy:/wrangler\s+deploy/.test(config.production_settings?.deploy_command??''),previews:config.previews_enabled===true}));
           }
           JS
