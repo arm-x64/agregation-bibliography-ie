@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import worker from '../../dist/server/index.js';
 import {plan, staging} from './check.mjs';
-import {promote, verifyIsolation} from './deploy.mjs';
+import {promote, verifyIsolation, checkProduction} from './deploy.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 const release = JSON.parse(read('inputs/catalogue-latest.json'));
@@ -99,6 +99,8 @@ function account(fault) {
     const [prefix,service,resource,id] = path.split('/');
     assert.equal(prefix,'scripts');
     assert([staging,'production'].includes(service));
+    if (!body && path==='scripts/production' && fault==='forwarder')
+      return 'https://'+stage;
     if (!body && resource==='deployments') {
       const version_id = service===staging ? staged : active;
       return {deployments:[{versions:[{version_id,percentage:fault==='split' ? 50 : 100}]}]};
@@ -107,7 +109,7 @@ function account(fault) {
       assert.equal(resource,'versions');
       const wrong = fault==='draft' && id===draft;
       const database_id = (id===staged && fault!=='shared') || wrong ? stagingDb : db;
-      const bindings = fault==='missing' ? [] : [{type:'d1',name:'DB',database_id}];
+      const bindings = fault==='missing' || (fault==='forwarder' && service==='production') ? [] : [{type:'d1',name:'DB',database_id}];
       return {id,resources:{bindings}};
     }
     assert.equal(service,'production');
@@ -154,5 +156,17 @@ test('reject unsafe routing or DB before upload, and races before switching traf
     const guard = ()=>{ if (fault==='main' && ++checks===2) throw Error('main changed'); };
     await assert.rejects(promote(expected,api,async()=>true,guard));
     assert.deepEqual(writes,['race','draft','main'].includes(fault) ? ['scripts/production/versions'] : []);
+  }
+});
+
+test('current catalogue still verifies production access, forwarding and D1 without writes', async () => {
+  const workflow = read('.github/workflows/promote-catalogue.yml');
+  assert.match(workflow,/if: steps.plan.outputs.deploy == 'false'[\s\S]*--check-production/);
+  for (const fault of [null,'public','route','split','shared','missing','forwarder']) {
+    const {api,writes} = account(fault);
+    if (fault==='forwarder') await assert.rejects(checkProduction(api), /references staging URL: true/);
+    else if (fault) await assert.rejects(checkProduction(api));
+    else await checkProduction(api);
+    assert.deepEqual(writes,[]);
   }
 });

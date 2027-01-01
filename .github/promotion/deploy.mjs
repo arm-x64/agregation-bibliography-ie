@@ -6,7 +6,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 async function cloudflare(path, body) {
   const {CLOUDFLARE_API_TOKEN:token, CLOUDFLARE_ACCOUNT_ID:account} = process.env;
-  assert.match(account, /^[a-f0-9]{32}$/);
+  assert(/^[a-f0-9]{32}$/.test(account), 'Missing or invalid Cloudflare account ID');
   assert(token, 'Missing Cloudflare token');
   const headers = {Authorization:'Bearer '+token};
   if (typeof body === 'string') headers['Content-Type'] = 'application/json';
@@ -14,6 +14,7 @@ async function cloudflare(path, body) {
     method:body ? 'POST' : 'GET', body, headers, redirect:'error', signal:AbortSignal.timeout(30000)
   });
   assert(res.ok, path+' returned '+res.status);
+  if (!body && /^scripts\/[a-z0-9-]+$/.test(path)) return res.text();
   const data = await res.json();
   assert(data.success && data.result, 'Cloudflare refused '+path);
   return data.result;
@@ -40,6 +41,14 @@ async function database(api, service, id) {
   const version = await api('scripts/'+service+'/versions/'+id);
   assert.equal(version.id, id);
   const bindings = version.resources.bindings;
+  if (bindings?.length === 0 && service !== staging) {
+    // Diagnostic only. Do not execute or log the script, or infer a deployment
+    // target from its contents. A forwarder must never be replaced implicitly.
+    const source = await api('scripts/'+service);
+    const referencesStaging = source.includes(staging+'.cloudflare-broadside020.workers.dev');
+    throw Error('Public Worker has no DB binding. Script references staging URL: '+referencesStaging+
+      '. Check custom domains and forwarding before deploying.');
+  }
   assert.equal(bindings.length, 1, 'Unexpected bindings, refusing to replace them');
   const [db] = bindings;
   assert.equal(db.type, 'd1');
@@ -58,6 +67,14 @@ async function active(api, service) {
   return {id, db:await database(api, service, id)};
 }
 
+export async function checkProduction(api=cloudflare) {
+  const service = await productionService(api);
+  const test = await active(api, staging);
+  const before = await active(api, service);
+  assert.notEqual(before.db, test.db, 'Production and staging share D1');
+  return {service, before, test};
+}
+
 // Read-only preflight for both automatic writers, before migrations and deployment.
 export async function verifyIsolation(config, api=cloudflare) {
   assert.equal(config.name, staging);
@@ -66,20 +83,15 @@ export async function verifyIsolation(config, api=cloudflare) {
   assert.equal(binding.binding, 'DB');
   assert.equal(binding.database_name, staging);
   assert.match(binding.database_id, uuid);
-  const production = await productionService(api);
-  const [live, test] = await Promise.all([active(api, production), active(api, staging)]);
-  assert(live.db !== test.db, 'Production and staging share D1');
+  const {test} = await checkProduction(api);
   assert(test.db === binding.database_id.toLowerCase(), 'Configured D1 differs from active staging');
 }
 
 // Only the Worker version and its traffic allocation are writable. Never inherit
 // from "latest", which may be an unserved draft with a different D1 binding.
 export async function promote(checkpoint, api=cloudflare, probe=plan, guard=requireMain) {
-  const service = await productionService(api);
+  const {service, before, test} = await checkProduction(api);
   const base = 'scripts/'+service;
-  const before = await active(api, service);
-  const test = await active(api, staging);
-  assert.notEqual(before.db, test.db, 'Production and staging share D1');
   const form = new FormData();
   form.set('metadata', JSON.stringify({
     main_module:'index.js', compatibility_date:'2026-12-30',
@@ -104,7 +116,11 @@ export async function promote(checkpoint, api=cloudflare, probe=plan, guard=requ
 }
 
 if (import.meta.main) {
-  if (process.argv[2] === '--check-staging') {
+  if (process.argv[2] === '--check-production') {
+    requireMain();
+    await checkProduction();
+    console.log('Verified production credentials, custom domains, distinct active Workers and D1 bindings');
+  } else if (process.argv[2] === '--check-staging') {
     await verifyIsolation(JSON.parse(readFileSync('wrangler.jsonc')));
     console.log('Verified distinct production and staging Workers and D1 bindings');
   } else {

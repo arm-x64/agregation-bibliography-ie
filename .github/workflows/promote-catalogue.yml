@@ -36,6 +36,12 @@ jobs:
       - name: Verify staging and compare both production domains
         id: plan
         run: node .github/promotion/check.mjs --plan
+      - name: Check Cloudflare isolation even when the catalogue is current
+        if: steps.plan.outputs.deploy == 'false'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/promotion/deploy.mjs --check-production
       - name: Promote the verified Worker with its existing production DB
         if: steps.plan.outputs.deploy == 'true'
         env:

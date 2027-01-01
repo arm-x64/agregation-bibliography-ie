@@ -55,7 +55,10 @@ Run `node .github/promotion/test.mjs` after the build for the offline promotion 
 The workflow checks the upstream manifest, live staging and both **invariant.fun** and
 **www.invariant.fun**. It compares deployed versions separately from the upstream version
 reported by `/api/publication`. Matching production data and client revision skip all
-Cloudflare writes. Only two identical, older production projections can advance.
+Cloudflare writes. A read-only check still validates the production token, both
+custom domains, active versions and distinct D1 bindings. If the public Worker
+has no binding, the check reports whether its script mentions the staging URL
+and stops. Only two identical, older production projections can advance.
 A newer version, conflicting data at the same checkpoint, failed probe or stale dispatch
 blocks promotion. Resolve the discrepancy and start a fresh run on current `main`.
 
