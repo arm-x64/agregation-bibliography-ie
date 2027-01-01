@@ -203,6 +203,16 @@ assert.equal(guides[336]?.[1],'336_study_paths.md');
 if(data.version>=336)assert.equal(m.edges.filter(e=>step(e)===336).length,11);
 assert.equal(guides[337]?.[1],'337_study_paths.md');
 if(data.version>=337)assert.equal(m.edges.filter(e=>step(e)===337).length,12);
+assert.equal(guides[338]?.[1],'338_study_paths.md');
+if(data.version>=338){
+  const expected338 = [[1104,557,'RECOMMENDED'],[557,2350,'RECOMMENDED'],[1349,670,'ESSENTIAL'],[1064,670,'ESSENTIAL'],[557,670,'RECOMMENDED'],[1481,895,'ESSENTIAL'],[453,895,'ESSENTIAL'],[670,895,'RECOMMENDED']];
+  const actual338 = m.edges.filter(e=>step(e)===338).map(e=>[e.prerequisite_id,e.book_id,e.kind]);
+  assert.deepEqual(actual338.sort(),expected338.sort());
+  for(const [id,isbn] of [[20,'9782759806164'],[408,'9782340082700'],[443,'9782493230218']]){
+    assert.equal(m.books.get(id)?.isbn,isbn);
+    assert.deepEqual(ids(m.search(isbn,'',false,'isbn')),[id]);
+  }
+}
 const edits=m.edges.map(e=>({...e,note:'[325] Note privée <b>'}));
 const editedEdges=withLibrary(data,{books:[],edges:edits}).dependencies;
 const guideLinks=html=>[...html.matchAll(/href="([^"]*\/docs\/[^"]*)"/g)].map(match=>match[1]);
