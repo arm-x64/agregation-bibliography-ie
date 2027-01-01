@@ -2,45 +2,51 @@
 
 ## Verify isolation before the next checkpoint
 
-On 1 January 2027, [staging run 16](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108485272)
-reported no pending migrations. Both public domains and the staging URL began
-reporting `publicationBranch: "main"` and serving the same new homepage during
-that deployment. The catalogue and graph remained byte-identical to checkpoint 330.
-There was no manual promotion for that revision.
+### Active configuration after checkpoint 330
 
-[Staging run 17](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53108739720/job/164457752234)
-resolved both custom domains to the same service, distinct from the staging
-service. The active custom-domain version returned zero resource bindings.
-The deployment code expects one D1 binding named `DB`. The preflight stopped
-before Wrangler ran. This observation alone does not establish which Worker
-actually handles library requests. A forwarding Worker is one possible explanation.
+Both custom domains use `agregation-bibliography-ie` with `DB` bound to
+`invariant-bibliography-production` in the EU. The staging Worker uses
+`invariant-bibliography-staging` and a separate database of the same name.
+The Workers Builds production command is `wrangler deploy --dry-run`.
+Keep it in validation mode. The root preview configuration has no production
+binding and must never be used for a live deploy.
 
-1. Inspect both custom domains, route patterns, any forwarding code and the
-   active versions in Cloudflare. Identify the Worker that serves the application
-   and its actual DB binding. Preserve that service, its routing and database.
-2. Verify a separate staging Worker and separate staging D1. If the public service
-   forwards requests, account for the actual backend when selecting the production
-   target. Never replace a forwarding service with the application or assign it
-   the staging database just to pass the check.
-3. From an up-to-date explorer checkout, build with `npm run build`. With
-   `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CF_STAGING_D1_DATABASE_ID`
-   supplied privately, run this read-only check without invoking Wrangler.
+On 1 January 2027 the [read-only inventory](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53146665502)
+found no production DB on any of 18 deployed versions and only the staging D1.
+The active version matched the independent Cloudflare build of `main`.
+[Changing the build command](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53146797532)
+preserved the active Worker version and preview configuration.
+The [one-time initialization](https://github.com/arm-x64/agregation-bibliography-ie/actions/runs/53147078876)
+created the dedicated production database, applied migrations 0000 and 0001,
+verified four empty application tables and foreign keys, checked the candidate
+binding and deployed 330. No staging data was copied. The initialization script
+is deliberately excluded from the regular release process.
+
+### Routine checks and recovery
+
+1. Require the current manifest on `main`, an unchanged staging projection and
+   the same custom-domain Worker for both hosts. Confirm the production build
+   command still ends in `--dry-run` before changing the build configuration.
+2. To inspect the active bindings after a local build, supply the Cloudflare
+   account and token privately and run the following read-only check.
 
    ```sh
    node --input-type=module <<'JS'
-   import {verifyIsolation} from './.github/promotion/deploy.mjs'
-   import {staging} from './.github/promotion/check.mjs'
-   await verifyIsolation({name:staging, d1_databases:[{
-     binding:'DB', database_name:staging, database_id:process.env.CF_STAGING_D1_DATABASE_ID
-   }]})
+   import {checkProduction} from './.github/promotion/deploy.mjs'
+   await checkProduction()
+   console.log('Verified distinct Workers and D1 databases')
    JS
    ```
 
-4. Require a successful check and independent routing before resuming staging.
-   Verify both public deployments stay at the previous checkpoint throughout
-   staging, then use [manual promotion](../README.md#promote-a-staged-catalogue).
-   Verify both live domains with `EXPECTED_CHECKPOINT=330 node .github/promotion/check.mjs --verify`
-   using the actual promoted number in place of 330.
+3. Use [manual promotion](../README.md#promote-a-staged-catalogue) on the current
+   `main` revision. Even when both hosts already match, the workflow checks
+   Cloudflare access and isolation without writing. Verify the live resources
+   with `EXPECTED_CHECKPOINT=330 node .github/promotion/check.mjs --verify`
+   using the actual checkpoint number.
+4. If the production binding disappears, stop deployment. Identify the last
+   known good active version and confirm the dedicated database ID in Cloudflare.
+   Restore the existing binding after verifying the schema and traffic target.
+   Never substitute staging D1 or rerun the empty-database initialization.
 
 The notes below record the initial migration plan and its assumptions.
 

@@ -6,7 +6,7 @@ import {model,withLibrary} from '../client/model.mjs';
 import {accountPanel,accessForm} from '../client/library.mjs';
 const catalog={...JSON.parse(readFileSync('client/catalogue.json')),...JSON.parse(readFileSync('client/graph.json'))};
 const DB=database();
-const origin='https://invariant.fun';
+let origin='https://invariant.fun';
 async function call(path,body,cookie='',status=200,extra={}){
   const headers={'content-type':'application/json','x-bibliotheque':'1',origin,cookie,...extra};
   const req=new Request(origin+'/api/'+path,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
@@ -50,11 +50,18 @@ const reader2=await read(second.cookie);
 assert.deepEqual(reader2.library.plan.targets,[2512]);
 assert.notEqual((await DB.prepare('SELECT salt FROM reader_login WHERE username=?').bind('lecteur-2').first()).salt,stored.salt);
 const openai={'oai-authenticated-user-id':username,'oai-authenticated-user-email':'example@example.test'};
+for(const host of ['invariant.fun','www.invariant.fun','example.workers.dev']){
+  const request=new Request('https://'+host+'/api/account',{headers:openai});
+  assert.deepEqual(await (await site.fetch(request,{DB})).json(),{signed:false});
+}
+console.log('PASS: standalone Worker ignores client-supplied platform identity');
+origin='https://test.example';
 const platform=await call('account',{action:'register',name:username},'',200,openai);
 assert.equal(platform.data.provider,'chatgpt');
 assert.notEqual(platform.data.key,reader.key);
 await auth(signup,'',409,openai);
 assert.deepEqual((await call('account',null,'',200,{...openai,'oai-authenticated-user-id':stored.owner})).data,{signed:false});
+origin='https://invariant.fun';
 console.log('PASS: password registration, validation, duplicate handling, salted credentials and independent ChatGPT accounts');
 const saved={action:'save',id:3007,saved:true};
 await write(second.cookie,reader,saved,409);
@@ -79,7 +86,9 @@ assert.deepEqual(after.library,reader.library);
 assert.equal(after.library.edges[0].note,'Après modification');
 assert.deepEqual(order(after.library),sequence);
 assert.deepEqual((await read(second.cookie)).library,reader2.library);
+origin='https://test.example';
 assert.deepEqual((await call('account',null,'',200,openai)).data.library,platform.data.library);
+origin='https://invariant.fun';
 await DB.prepare('UPDATE reader_session SET expires=0 WHERE owner=?').bind(stored.owner).run();
 assert.deepEqual(await read(next.cookie),{signed:false});
 console.log('PASS: saved edition, private book, edited prerequisite, goal order, read progress, logout, reauthentication and expiry');

@@ -31,11 +31,11 @@ The explorer reads that project without changing it.
 
 ## Promote a staged catalogue
 
-**Deployment paused after the 330 transition.** On 1 January 2027 both public
-hosts followed the staging update. The Cloudflare preflight found no D1 binding
-on the active Worker serving the custom domains. See the [isolation check and
-recovery steps](docs/cloudflare-migration.md#verify-isolation-before-the-next-checkpoint)
-before publishing a higher checkpoint. Manifest discovery and projection tests remain active.
+Production uses the Worker `agregation-bibliography-ie` with its dedicated EU
+D1 database `invariant-bibliography-production`. Cloudflare Workers Builds
+validates `main` with `wrangler deploy --dry-run`. Keep that command in
+dry-run mode to prevent a push from bypassing the manual workflow or dropping
+the production binding. See the [isolation and recovery checks](docs/cloudflare-migration.md#verify-isolation-before-the-next-checkpoint).
 
 Wait for successful sync and check that staging reports `publicationBranch: "main"`
 and the expected deployed checkpoint, step and source commit at `/api/publication`.
@@ -86,9 +86,10 @@ inspect the live versions and rerun after propagation. There is no automatic rol
 
 ## Accounts
 
-Guests browse publicly and retain their plan in browser storage. The hosting platform owns
-ChatGPT sign-in and sign-out. Site-issued IDs still identify those libraries. A second,
-independent option creates a library with a username and password. The two sign-in methods
+Guests browse publicly and retain their plan in browser storage. The standalone Worker
+on the public domains and workers.dev ignores user-supplied platform identity
+headers. Sign in there using a username and password. ChatGPT sign-in and
+sign-out require a hosting platform with a trusted identity proxy. The two sign-in methods
 always have separate identities, including when a display name is identical. Either
 registration form can optionally import the guest plan. D1 stores a revisioned library
 document per owner, with optimistic concurrency checks and a 950,000 byte limit.

@@ -13,6 +13,9 @@ function readToken(req){
     .find(s=>s.startsWith(sessionCookie+'='))?.slice(sessionCookie.length+1);
 }
 function platformReader(req){
+  // The standalone Worker has no trusted Sites identity proxy.
+  const host=new URL(req.url).hostname;
+  if(host==='invariant.fun'||host.endsWith('.invariant.fun')||host.endsWith('.workers.dev'))return;
   const id=req.headers.get('oai-authenticated-user-id');
   if(id && !id.startsWith('pwd:') && req.headers.get('oai-authenticated-user-email'))return {id,provider:'chatgpt'};
 }
