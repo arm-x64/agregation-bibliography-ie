@@ -1,0 +1,43 @@
+name: Initialize dedicated production D1 for checkpoint 330
+on:
+  push:
+    branches: [infra/initialize-production-330]
+permissions:
+  contents: read
+concurrency:
+  group: invariant-staging-deploy
+  cancel-in-progress: false
+  queue: max
+jobs:
+  initialize:
+    if: github.repository == 'arm-x64/agregation-bibliography-ie' && github.ref == 'refs/heads/infra/initialize-production-330'
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 15
+    env:
+      EXPECTED_CHECKPOINT: '330'
+      AUDITED_MAIN: 82d5f0b2b303c7913dd242ec21eda19e669e6439
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Pin audited application, migrations and projections
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$AUDITED_MAIN"
+          git diff --exit-code FETCH_HEAD HEAD -- . ':!.github/workflows/initialize-production-330.yml' ':!.github/promotion/initialize-330.mjs' ':!worker/auth.js' ':!scripts/test-access.mjs'
+      - uses: ./.github/actions/validate-catalogue
+      - name: Require 330 on staging and both domains
+        run: |
+          git diff --exit-code HEAD
+          node .github/promotion/check.mjs --verify
+      - name: Create separate EU database, apply schema and switch verified Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/promotion/initialize-330.mjs
+      - name: Verify live checkpoint and graph after activation
+        run: node .github/promotion/check.mjs --verify
