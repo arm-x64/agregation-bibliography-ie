@@ -21,6 +21,10 @@ The explorer reads that project without changing it.
   107 direct links (50 essential and 57 recommended), 267 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
+- The [graph explorer](https://invariant.fun/#graphe) opens with one diagram per study guide.
+  A book can appear in several guides. Each link appears once. Use **Réseau complet**
+  to trace paths across guides, **Liste** to read the links in order, or **Chercher un ouvrage**
+  to isolate a book’s direct prerequisites and successors in the current selection.
 - Arrows point from prerequisite_id to book_id. A topological traversal includes each
   prerequisite once and keeps the selected goals in order whenever possible. A missing
   relation remains undocumented. The order can include optional recommendations.

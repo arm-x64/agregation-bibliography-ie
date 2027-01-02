@@ -1,5 +1,5 @@
 import {model,title,mainTitle,domainOptions,facets,readPlan,storePlan,exportPath,withLibrary,pair} from './model.mjs';
-import {accountPanel,accessForm,bookForm,edgeForm,confirmPanel,shelfView,picker,suggestions} from './library.mjs';
+import {accountPanel,accessForm,bookForm,edgeForm,confirmPanel,shelfView,picker,suggestions,graphChoices} from './library.mjs';
 import {esc,fmt,plural,icon,iconBtn,paint,drawWave} from './ui.mjs';
 import {imtPanel,bindIMT} from './imt.mjs';
 import {mountGraph,globalData} from './graph.mjs';
@@ -11,8 +11,9 @@ const modal=$('modal'),perPage=30;
 let snapshot,m,plan,storage,chart,filtered=[],page=0,toastTimer,focusRestore;
 let session={signed:false},shelfFilter='saved',requests=Promise.resolve(),pending=0;
 let signing=false,planChange=0;
-let screen='catalogue',selected=3007,tab='pre',mode='graph',globalMode='graph';
+let screen='catalogue',selected=3007,tab='pre',mode='graph',globalMode='domains';
 let scope='all',globalScope='all',group='all',expanded=false;
+let domainPosition,graphBook=null;
 const defaults={field:'all',domain:'',facet:'',linked:false,needs:false,essential:false,year:false,saved:false,personal:false};
 const filters={...defaults};
 const fields={all:'Tous les champs',title:'Titre',author:'Auteur',subject:'Domaine',isbn:'ISBN'};
@@ -138,7 +139,10 @@ function filterModal(){
     modal.close();updateResults();
   };
 }
-function disconnect(){chart?.disconnect();chart=null}
+function disconnect(){
+  if(chart&&$('all-map')?.classList.contains('by-domain')&&screen==='graphe')domainPosition=chart.position();
+  chart?.disconnect();chart=null;
+}
 function showDetail(){
   disconnect();
   const b=m.books.get(selected);
@@ -159,11 +163,40 @@ function showHero(){
 }
 function showGlobal(){
   disconnect();
-  const g=globalData(m,group,globalScope);
+  const g=globalData(m,group,globalScope,graphBook);
   $('global').innerHTML=globalView(m,g,group,globalScope,globalMode,expanded);
   paint($('global'));
-  if($('all-map'))chart=mountGraph($('all-map'),g,m);
+  const map=$('all-map');
+  if(map)chart=mountGraph(map,g,m,map.classList.contains('by-domain')?domainPosition:null);
   setExpanded();
+}
+function chooseGroup(value){
+  group=value;graphBook=null;showGlobal();$('group').focus({preventScroll:true});
+}
+function focusBook(id){
+  if(modal.open)modal.close();
+  graphBook=id;showGlobal();
+  $('global').querySelector('.graph-filters button').focus({preventScroll:true});
+}
+function graphSearch(){
+  const {nodes}=globalData(m,group,globalScope);
+  showModal('Chercher dans le graphe',`
+    <p>Choisissez un ouvrage pour afficher uniquement ses liens directs.</p>
+    <div class="search-wrap">${icon('search')}<input id="graph-search" type="search" aria-label="Titre, auteur, ISBN ou numéro de notice" placeholder="Titre, auteur, ISBN ou nº de notice" autocomplete="off"></div>
+    <div class="pick-results" id="graph-choices"></div>`,'domain-modal');
+  const input=$('graph-search'),choices=$('graph-choices');
+  function update(){
+    choices.innerHTML=graphChoices(m,input.value,nodes);
+    choices.scrollTop=0;paint(choices);
+  }
+  input.addEventListener('input',update);
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing){
+      e.preventDefault();
+      choices.querySelector('button')?.click();
+    }
+  });
+  update();input.focus();
 }
 function showPlan(){
   $('plan').innerHTML=planView(m,plan,selected,!!session.library,pending>0);
@@ -268,6 +301,7 @@ const actions={
   'clear-query':()=>{$('query').value='';updateResults();$('query').focus()},
   'reset':()=>reset(),'reset-all':()=>reset(true),
   'domains':domainModal,'filters':filterModal,
+  'graph-search':graphSearch,'clear-focus':()=>focusBook(null),
   'prev':()=>{page--;showPage()},'next':()=>{page++;showPage()},
   'version':()=>showModal('Catalogue '+snapshot.version+' · Graphe '+snapshot.step,about(snapshot)),
   'help':()=>showModal('Guide de la bibliothèque',help),
@@ -316,7 +350,9 @@ function clicked(e){
     parent.outerHTML=picker(m,field,+d.pick);
     modal.querySelector('[data-find="'+field+'"]')?.focus();paint(modal);return;
   }
-  if(d.action)actions[d.action]?.(+d.id);
+  if(d.group)chooseGroup(d.group);
+  else if(d.focusBook)focusBook(+d.focusBook);
+  else if(d.action)actions[d.action]?.(+d.id);
   else if(d.book){
     const from=screen==='bibliotheque'?'Retour à mes livres':screen==='parcours'?'Retour au parcours':screen==='graphe'?'Retour au graphe global':
       el.closest('#results')?'':'Retour à « '+mainTitle(m.books.get(selected))+' »';
@@ -334,9 +370,11 @@ function clicked(e){
   }else if(d.facet!==undefined||d.exact!==undefined){
     filters.facet=d.facet||'';filters.domain=d.exact||'';modal.close();updateResults();
   }else if(d.mode){
-    if(screen==='graphe')globalMode=d.mode;else mode=d.mode;
+    if(screen==='graphe')globalMode=(group!=='all'||graphBook!=null)&&d.mode==='graph'?'domains':d.mode;
+    else mode=d.mode;
     if(d.mode==='list')expanded=false;
     mapUpdate();
+    activeMapHost().querySelector('[data-mode="'+d.mode+'"]')?.focus({preventScroll:true});
   }else if(d.edge){
     const [a,b]=d.edge.split('-').map(Number);
     const edge=m.edges.find(x=>x.book_id===b&&x.prerequisite_id===a);
@@ -375,11 +413,11 @@ function bind(){
     if(el.id==='page'){
       page=Math.max(0,Math.floor(+el.value||1)-1);showPage();
     }
-    if(el.id==='group'){group=el.value;showGlobal()}
+    if(el.id==='group')chooseGroup(el.value);
     if(el.dataset.scope){
       const value=el.checked?'essential':'all';
       if(el.dataset.scope==='plan'){plan.scope=value;save()}
-      else if(el.dataset.scope==='global'){globalScope=value;showGlobal()}
+      else if(el.dataset.scope==='global'){globalScope=value;showGlobal();$('global').querySelector('[data-scope]').focus({preventScroll:true})}
       else {scope=value;showDetail()}
     }
   });
@@ -515,6 +553,7 @@ function applyLibrary(){
     selected=3007;history.replaceState({},'', '#bibliotheque');
   }
   if(group==='0'&&!session.library.edges.length)group='all';
+  if(!m.links.has(graphBook))graphBook=null;
   updateResults(true);
 }
 async function submitReader(form){
@@ -545,7 +584,7 @@ async function submitReader(form){
       tab='notice';showDetail();
     }else if(action==='edge'){
       if(screen==='bibliotheque'){shelfFilter='edges';showShelf()}
-      else if(screen==='graphe'){group='0';globalScope='all';showGlobal()}
+      else if(screen==='graphe'){globalScope='all';chooseGroup('0')}
       else if(tab==='post'&&selected===payload.prerequisite_id){scope='all';showDetail()}
       else {selectBook(payload.book_id);scope='all';tab='pre';showDetail()}
     }else if(action==='resetEdge'||action==='resetBook'){

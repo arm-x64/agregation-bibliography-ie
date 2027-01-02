@@ -1,6 +1,7 @@
 import {credit,mainTitle,secondary,title,edition,step,guides,nameCase} from './model.mjs';
 import {esc,fmt,plural,repo,blobRoot,icon,iconBtn,external,jacket,lineName} from './ui.mjs';
 import {graphShell} from './graph.mjs';
+import {domains} from './network.mjs';
 
 export const bookLink=(m,id,full=false)=>`<button data-book="${id}" class="link">${esc(full?title(m.books.get(id)):mainTitle(m.books.get(id)))}</button>`;
 const brief=(b)=>[b.authors?credit(b):'',b.publication_year].filter(Boolean).join(' · ');
@@ -9,12 +10,13 @@ const tag=e=>(e.kind==='ESSENTIAL'?'<span class="essential tag">Essentiel</span>
 const reasonText=e=>e.personal?e.note:e.note?.replace(/^\[[^\]]+\]\s*/,'');
 const addLink=`<button class="link add-link" data-intent="link">${icon('plus',17)}Ajouter un lien</button>`;
 const legend=scope=>`<div class="legend"><span class="essential"><i></i>Essentiel</span>${scope==='all'?'<span class="recommended"><i></i>Recommandé</span>':''}</div>`;
-const actions=(mode,full)=>`<div class="graph-actions">
+const actions=(mode,full,allDomains=false)=>`<div class="graph-actions">
   <div class="toggle" role="group" aria-label="Mode d’affichage">
-    <button data-mode="graph" aria-pressed="${mode==='graph'}" title="Graphe" aria-label="Graphe">${icon('network',17)}<span>Graphe</span></button>
+    ${allDomains?`<button data-mode="domains" aria-pressed="${mode==='domains'}" title="Par domaine" aria-label="Par domaine">${icon('layers',17)}<span>Par domaine</span></button>`:''}
+    <button data-mode="graph" aria-pressed="${mode==='graph'}" title="${allDomains?'Réseau complet':'Graphe'}" aria-label="${allDomains?'Réseau complet':'Graphe'}">${icon('network',17)}<span>${allDomains?'Réseau complet':'Graphe'}</span></button>
     <button data-mode="list" aria-pressed="${mode==='list'}" title="Liste" aria-label="Liste">${icon('list',17)}<span>Liste</span></button>
   </div>
-  ${mode==='graph'?iconBtn(full?'close-expanded':'expand',full?'close':'expand',full?'Quitter le plein écran':'Agrandir la vue', '',18):''}
+  ${mode!=='list'?iconBtn(full?'close-expanded':'expand',full?'close':'expand',full?'Quitter le plein écran':'Agrandir la vue', '',18):''}
 </div>`;
 const scopeSwitch=(scope,type)=>`<label class="switch" title="Suivre uniquement les liens essentiels"><input type="checkbox" data-scope="${type}" ${scope==='essential'?'checked':''}><i></i>Essentiels uniquement</label>`;
 export const row=(b,id,plan,ambiguous=false)=>`<div role="listitem" class="result ${id===b.book_id?'chosen':''}" data-row="${b.book_id}">
@@ -115,7 +117,7 @@ export function focusView(m,g,mode,scope,expanded){
   if(!g.nodes.size){
     const text=original?'Ce filtre ne conserve aucun lien pour cette édition.':reverse?'Aucun ouvrage suivant documenté':'Aucun prérequis documenté';
     return `<div class="empty-block">${icon('network',30)}<h2>${text}</h2>
-    <p>${original?'Les recommandations sont actuellement masquées.':'Le catalogue précise les liens de 22 ouvrages. Une notice sans lien peut tout de même nécessiter des connaissances préalables.'}</p>
+    <p>${original?'Les recommandations sont actuellement masquées.':`Le catalogue précise les liens de ${plural(m.links.size,'ouvrage')}. Une notice sans lien peut tout de même nécessiter des connaissances préalables.`}</p>
     <div class="button-row">${original?'<button data-action="show-all" class="outline">Inclure les recommandations</button>':hasOthers?`<button data-tab="${reverse?'pre':'post'}" class="outline">Voir les ${reverse?'prérequis':'ouvrages suivants'}</button>`:''}
     <button class="outline" data-action="linked">Voir les ouvrages liés</button>${addLink}</div></div>`;
   }
@@ -127,20 +129,28 @@ export function focusView(m,g,mode,scope,expanded){
   </div>${mode==='graph'&&!expanded?`<section class="below"><h2>Liens de lecture</h2>${localList(m,g)}</section>`:''}`;
 }
 export function globalView(m,g,group,scope,mode,expanded){
+  const overview=group==='all'&&g.focus==null;
+  const grouped=mode==='domains'&&overview;
+  const display=mode==='domains'&&!grouped?'graph':mode;
+  const groups=domains(m.edges);
+  const book=m.books.get(g.focus);
+  const selector=`<div class="graph-filters">
+    ${book?`<button class="outline clear-focus" data-action="clear-focus" aria-label="Retirer le filtre sur ${esc(title(book))}" title="Retirer le filtre sur ${esc(title(book))}"><span>${esc(mainTitle(book))}</span>${icon('close',17)}</button>`:
+      `<button class="outline find-book" data-action="graph-search" title="Isoler un ouvrage et ses liens directs" aria-label="Chercher un ouvrage dans le graphe" ${g.nodes.size?'':'disabled'}>${icon('search',17)}<span>Chercher un ouvrage</span></button>`}
+    <div class="plain-select">${icon('layers',17)}<select id="group" aria-label="Groupe de dépendances">
+      <option value="all">Tous les domaines</option>${groups.map(({key,label})=>`<option value="${key}" ${String(group)===key?'selected':''}>${esc(label)}</option>`).join('')}</select>${icon('down',16)}</div>
+  </div>`;
   return `<div class="screen-head"><div><h1>Graphe global</h1>
     <p>${plural(g.nodes.size,'ouvrage')} · ${plural(g.edges.length,'lien')} · ${plural(g.edges.filter(e=>e.kind==='ESSENTIAL').length,'lien essentiel','liens essentiels')}</p></div>
-    <div class="plain-select">${icon('layers',17)}<select id="group" aria-label="Groupe de dépendances">
-    <option value="all">Tous les domaines</option>${[...new Set(m.edges.map(step).filter(Number.isInteger))].sort((a,b)=>a-b).map(v=>`<option value="${v}" ${group===String(v)||group===v?'selected':''}>${guides[v]?.[0]||'Étape '+v}</option>`).join('')}${m.edges.some(e=>e.personal)||group==='0'?`<option value="0" ${group==='0'?'selected':''}>Mes liens personnels</option>`:''}</select>${icon('down',16)}</div></div>
+    ${expanded?'':selector}</div>
     <div class="graph-box ${expanded?'expanded':''} ${mode==='list'?'list-mode':''}">
-      <div class="graph-tools">${legend(scope)}${actions(mode,expanded)}</div>
-      ${!g.edges.length?'<div class="no-edges"><h2>Aucun lien pour ces filtres</h2><p>Changez de groupe ou affichez également les recommandations.</p></div>':mode==='graph'?`<div class="graph-area" id="all-map">${graphShell('Graphe global du catalogue')}</div>`:
-        `<div class="relation-list">${['0',...[...new Set(m.edges.map(step).filter(Number.isInteger))].sort((a,b)=>a-b).map(String)].map(k=>{
-          const edges=g.edges.filter(e=>step(e)===+k);
-          return edges.length?`<h3>${k==='0'?'Mes liens personnels':guides[k]?.[0]||'Étape '+k}</h3>${edges.map(e=>relationRow(m,e,false,true)).join('')}`:'';
-        }).join('')}</div>`}
+      <div class="graph-tools">${legend(scope)}${expanded?selector:''}${actions(display,expanded,overview)}</div>
+      ${!g.edges.length?'<div class="no-edges"><h2>Aucun lien pour ces filtres</h2><p>Changez de groupe ou affichez également les recommandations.</p></div>':mode!=='list'?`<div class="graph-area ${grouped?'by-domain':''}" id="all-map">${graphShell(grouped?'Graphes par domaine':'Graphe global du catalogue')}</div>`:
+        `<div class="relation-list">${domains(g.edges).map(({label,edges})=>
+          `<h3>${esc(label)}</h3>${edges.map(e=>relationRow(m,e,false,true)).join('')}`).join('')}</div>`}
       <div class="graph-bottom">${addLink}${scopeSwitch(scope,'global')}</div>
     </div>
-    <p class="map-tip">${icon('info',16)}Les flèches vont du prérequis à l’ouvrage suivant. Sélectionnez un lien pour consulter sa justification.</p>`;
+    <p class="map-tip">${icon('info',16)}${book?'Liens directs de l’ouvrage sélectionné. ':''}Les flèches vont du prérequis à l’ouvrage suivant. Sélectionnez une flèche pour lire sa justification.${grouped?' Un ouvrage peut figurer dans plusieurs domaines.':''}</p>`;
 }
 export function planView(m,plan,selected,online=false,pending=false){
   const targets=plan.targets,sorted=m.order(targets,plan.scope),n=sorted.length;
@@ -198,6 +208,7 @@ export const help=`<h3>Retrouver un ouvrage</h3>
   <p>Recherchez des mots du titre, un nom, un domaine, un ISBN ou un numéro de notice précédé de #. La touche / active la recherche. Les accents et la casse sont facultatifs.</p>
   <p>Les filtres regroupent les libellés de domaine en français et en anglais. Le filtre « Non renseigné » réunit les notices sans domaine. Les éditions liées apparaissent en tête par défaut.</p>
   <h3>Explorer les prérequis</h3>
+  <p>Dans le graphe global, faites défiler les domaines ou choisissez « Réseau complet » pour les relier. La recherche isole un ouvrage et ses liens directs dans la sélection actuelle.</p>
   <p>Chaque flèche va du livre à étudier en premier vers le suivant. Sélectionnez une couverture pour ouvrir l’ouvrage ou un lien pour en lire la justification. La liste donne accès aux mêmes informations.</p>
   <p>Un lien essentiel porte sur les connaissances nécessaires aux chapitres indiqués. Des acquis équivalents conviennent. Un lien recommandé propose une révision facultative. Chaque lien indirect conserve le détail de ses étapes.</p>
   <h3>Construire un parcours</h3>

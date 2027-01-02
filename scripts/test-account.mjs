@@ -18,7 +18,7 @@ async function call(user,payload,status=200,session={},custom={}){
   return body;
 }
 const revisions=new Set();
-for(const name of ['catalogue.json','graph.json','app.js','index.html','views.mjs','library.mjs','graph.mjs','ui.mjs','fonts/Lora_700Bold.ttf']){
+for(const name of ['catalogue.json','graph.json','app.js','index.html','views.mjs','library.mjs','graph.mjs','network.mjs','ui.mjs','fonts/Lora_700Bold.ttf']){
   const r=await site.fetch(new Request(origin+'/'+name),{DB});
   assert.equal(r.status,200);
   if(name.endsWith('.html'))assert.equal(r.headers.get('cache-control'),'no-store');

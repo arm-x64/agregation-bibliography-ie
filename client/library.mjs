@@ -76,6 +76,11 @@ export function suggestions(m,query){
   const results=m.search(query,'',false,'all','featured').slice(0,12);
   return results.map(b=>`<button type="button" data-pick="${b.book_id}">${copy(b)}</button>`).join('')||'<p class="muted">Aucune édition trouvée.</p>';
 }
+export function graphChoices(m,query,nodes){
+  return m.search(query,'',true,'all','featured').filter(b=>nodes.has(b.book_id))
+    .map(b=>`<button type="button" data-focus-book="${b.book_id}">${copy(b)}</button>`).join('')||
+    '<p class="muted">Aucun ouvrage trouvé dans ce graphe.</p>';
+}
 export function edgeForm(m,edge,before,after){
   const original=!!edge&&(!edge.personal||!!edge.original);
   const note=edge?.personal?edge.note:edge?.note?.replace(/^\[[^\]]+\]\s*/,'');

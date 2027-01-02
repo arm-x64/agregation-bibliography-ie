@@ -3,6 +3,8 @@ import {strict as assert} from 'node:assert';
 import {model,readPlan,storePlan,exportPath,step,credit,facets,domainOptions,guides,withLibrary} from '../client/model.mjs';
 import {lineName} from '../client/ui.mjs';
 import {layout,curve,globalData} from '../client/graph.mjs';
+import {domains} from '../client/network.mjs';
+import {graphChoices} from '../client/library.mjs';
 import {about,row,notice,hero,edgeInfo,focusView,planView,globalView} from '../client/views.mjs';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const exists=p=>fs.existsSync(new URL('../'+p,import.meta.url));
@@ -334,8 +336,32 @@ function gestureSafe(index){
   return hero(b,false,'').includes('&lt;b&gt;')&&edgeInfo(index,index.direct(1000001)[0]).includes('&lt;b&gt;');
 }
 for(const g of [globalData(personal),globalData(personal,'0'),personal.traverse(1000001)]) graphs.push(g);
+assert.match(graphChoices(personal,'#1000001',personal.links),/Cours privé &lt;b&gt;/);
+assert.match(graphChoices(m,'brezis',m.links),/data-focus-book="3007"/);
+assert.doesNotMatch(graphChoices(m,'#3007',new Set([1105])),/data-focus-book/);
+const ungrouped={...privateLink,note:'Sans domaine'};
+assert.deepEqual(globalData({edges:[ungrouped]},'other').edges,[ungrouped]);
+assert.equal(domains(personal.edges).filter(d=>d.key==='0').length,1);
 console.log('PASS: personal books, changes, save filters, escaped notes, official and private provenance');
 for(const scope of ['all','essential']){
+  for(const catalog of [m,personal]){
+    const all=globalData(catalog,'all',scope);
+    const groups=domains(all.edges);
+    const grouped=groups.flatMap(d=>d.edges);
+    assert.equal(grouped.length,all.edges.length);
+    assert.deepEqual(new Set(grouped),new Set(all.edges));
+    for(const {key,label,edges} of groups){
+      assert(label);
+      assert.deepEqual(globalData(catalog,key,scope).edges,edges);
+    }
+    const list=globalView(catalog,all,'all',scope,'list',false);
+    assert.equal(list.match(/data-edge=/g)?.length,all.edges.length);
+    for(const id of all.nodes){
+      const focused=globalData(catalog,'all',scope,id);
+      assert.deepEqual(focused.edges,all.edges.filter(e=>e.prerequisite_id===id||e.book_id===id));
+      if(catalog===m)graphs.push(focused);
+    }
+  }
   for(const id of m.links)for(const reverse of [true,false]){
     const g=m.traverse(id,scope,reverse);
     if(g.edges.length)graphs.push(g);
@@ -344,23 +370,37 @@ for(const scope of ['all','essential']){
     const g=globalData(m,group,scope);
     const count=group==='all'?m.edges.filter(e=>scope==='all'||e.kind==='ESSENTIAL').length:m.edges.filter(e=>step(e)===Number(group)&&(scope==='all'||e.kind==='ESSENTIAL')).length;
     assert.equal(g.edges.length,count);
-    for(const mode of ['list','graph'])assert(globalView(m,g,group,scope,mode,false).includes('Graphe global'));
+    for(const mode of ['list','graph','domains']){
+      const html=globalView(m,g,group,scope,mode,false);
+      assert.equal(html.includes('by-domain'),group==='all'&&mode==='domains');
+      assert.equal(html.includes('data-mode="domains"'),group==='all');
+      const active=group!=='all'&&mode==='domains'?'graph':mode;
+      assert(html.includes('data-mode="'+active+'" aria-pressed="true"'));
+    }
     graphs.push(g);
   }
 }
+console.log('PASS: domain and book filters preserve all matching links and respect essential-only mode');
 let views=0;
 for(const g of graphs)for(const [w,h] of [[292,341],[356,374],[520,390],[739,280],[870,275],[1120,455],[1380,750]]){
   const diagram=layout(g,w,h),pos=diagram.positions;
   assert.equal(pos.size,g.levels.size);
+  if(g.global&&g.nodes.size<=24)assert(diagram.width<=w+.01,`unexpected horizontal scrolling at ${w}px`);
   for(const [id,rect] of pos){
     assert(rect.x>=0&&rect.y>=0&&rect.x+rect.w<=diagram.width+.01&&rect.y+rect.h<=diagram.height+.01);
     for(const [oid,o] of pos)if(oid!==id)
       assert(rect.x+rect.w<=o.x||rect.x>=o.x+o.w||rect.y+rect.h<=o.y||rect.y>=o.y+o.h);
   }
+  const starts=new Set(),ends=new Set();
   for(const e of g.edges){
     const a=pos.get(e.prerequisite_id),b=pos.get(e.book_id);
     assert(diagram.vertical?a.y+a.h<b.y:a.x+a.w<b.x);
-    const path=curve(a,b,diagram.vertical,e,g.all);
+    const path=curve(a,b,diagram.vertical,e);
+    if(g.global){
+      const start=path.split(' C')[0],end=path.split(' ').slice(-2).join(' ');
+      assert(!starts.has(start)&&!ends.has(end),'each arrow has its own attachment points');
+      starts.add(start);ends.add(end);
+    }
     for(const [x,y] of points(path)){
       assert(Number.isFinite(x)&&Number.isFinite(y));
       for(const [id,p] of pos){
