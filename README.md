@@ -12,12 +12,12 @@ The explorer reads that project without changing it.
   The original 330 pin `fb4966cf` remains reachable on `work` after the grouped
   merge. Keep it unchanged. See the [upstream release checks](https://github.com/arm-x64/agregation-bibliography/blob/main/docs/catalogue_guide.md#publish-from-main).
 - [The release manifest](inputs/catalogue-latest.json) pins the archive, SHA-256, book count and source revision.
-  Checkpoint 443 contains 2,320 records, 2,256 classified subjects, 796 recorded ISBNs, 1,269 publication years, 780 edition labels and 3,221 source links. General mathematics is grouped separately from the 64 unresolved records. The six editions added in step 326 cite
+  Checkpoint 444 contains 2,320 records, 2,256 classified subjects, 796 recorded ISBNs, 1,270 publication years, 783 edition labels and 3,221 source links. General mathematics is grouped separately from the 64 unresolved records. The six editions added in step 326 cite
   `data/review/ouvrages-candidats-325.csv`. The four added in step 329 cite `data/review/editions-329.csv`.
 - `scripts/prepare-exports.py` specializes the two historical SQL templates for the pinned release.
   Each citation keeps its import ID, original filename and data row number. Grouped filters match recorded subjects.
 - `client/graph.json` and `client/catalogue.json` come from the same verified restore.
-  Step 338 extended the graph with differential forms, algebraic topology and Riemann surfaces. The graph is unchanged in the metadata-only steps 339–443 and covers 79 editions with
+  Step 338 extended the graph with differential forms, algebraic topology and Riemann surfaces. The graph is unchanged in the metadata-only steps 339–444 and covers 79 editions with
   107 direct links (50 essential and 57 recommended), 267 reachable pairs and a maximum depth of 6.
   The roadmap’s 316 vertices and 104 edge elements describe topics. Only the edition-level
   relationships from public.dependency enter this graph.
